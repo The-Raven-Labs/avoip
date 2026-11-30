@@ -9,13 +9,26 @@ import '../config/api_config.dart';
 import '../services/controller_discovery.dart';
 import '../services/network_binding.dart';
 import 'sc1_ble_setup_screen.dart';
+import 'sc1_update_screen.dart';
 
 /// Shown right after login so the client can point the app at their AV
 /// controller. Controllers announce themselves on the network, so they are
 /// listed here to pick from; typing the IP is the fallback.
+///
+/// A software update needs no Wi-Fi (it goes over Bluetooth), so admins can
+/// start one from here without the app ever finding an SC-1 on the network.
 class ServerSetupScreen extends StatefulWidget {
   final bool isAdmin;
-  const ServerSetupScreen({super.key, required this.isAdmin});
+
+  /// The software update screen; tests put a stand-in here.
+  @visibleForTesting
+  final WidgetBuilder? softwareUpdate;
+
+  const ServerSetupScreen({
+    super.key,
+    required this.isAdmin,
+    this.softwareUpdate,
+  });
 
   @override
   State<ServerSetupScreen> createState() => _ServerSetupScreenState();
@@ -243,6 +256,15 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
     );
   }
 
+  void _openSoftwareUpdate() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: widget.softwareUpdate ?? (_) => const Sc1UpdateScreen(),
+      ),
+    );
+  }
+
   Widget _buildSetupPaths() {
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
@@ -294,6 +316,18 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                         'over Bluetooth.',
                     onTap: _openBluetoothSetup,
                   ),
+                  // Admin only, like Utilities where the same screen is.
+                  if (widget.isAdmin) ...[
+                    const SizedBox(height: 12),
+                    _setupChoice(
+                      icon: Icons.system_update_alt,
+                      title: 'Update SC-1 Software',
+                      subtitle:
+                          'Send a new version to an SC-1 over Bluetooth. '
+                          'No Wi-Fi or internet needed.',
+                      onTap: _openSoftwareUpdate,
+                    ),
+                  ],
                 ],
               ),
             ),
