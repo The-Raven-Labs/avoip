@@ -585,7 +585,11 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
     const SizedBox(height: 8),
     if (_devices.isEmpty)
       const Text(
-        'No SC-1 found. Check that the SC-1 is powered on and its Bluetooth is working, and stay within a few metres.',
+        'No SC-1 found. Check that:\n'
+        '• the SC-1 is powered on\n'
+        '• its Bluetooth is on (it shows up as "Authentic SC-1" and a number)\n'
+        '• you are within a few metres of it',
+        style: TextStyle(height: 1.5),
       ),
     for (final device in _devices)
       Card(
@@ -628,6 +632,16 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
                 ? 'Software version unknown'
                 : 'Software version $installed',
           ),
+        ),
+      ),
+      Sc1ReadinessList(
+        checks: sc1ReadinessChecks(
+          name: _ble.info?['name']?.toString(),
+          rssi: _device?.rssi,
+          info: info,
+          updateLinkOpen: _transport != null,
+          codeRequired: _ble.info?['code_required'] == true,
+          codeAccepted: _ble.codeAccepted,
         ),
       ),
       const SizedBox(height: 16),
@@ -681,6 +695,32 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
       child: const Text('Done'),
     ),
   ];
+}
+
+/// The checks of a connected SC-1, each with a tick or a cross.
+class Sc1ReadinessList extends StatelessWidget {
+  final List<Sc1Check> checks;
+  const Sc1ReadinessList({super.key, required this.checks});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Column(
+        children: [
+          for (final check in checks)
+            ListTile(
+              dense: true,
+              leading: Icon(
+                check.ok ? Icons.check_circle : Icons.cancel,
+                color: check.ok ? AppTheme.statusOnline : AppTheme.statusError,
+              ),
+              title: Text(check.label),
+              subtitle: Text(check.detail),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The picture and words for how an update ended, or for "there is nothing to update".

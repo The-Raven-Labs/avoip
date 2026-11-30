@@ -323,6 +323,68 @@ void main() {
     });
   });
 
+  group('is a connected SC-1 ready', () {
+    List<Sc1Check> checks({
+      Sc1UpdateInfo? info = const Sc1UpdateInfo(
+        supported: true,
+        installed: Sc1Version(1, 0, 0),
+      ),
+      bool linked = true,
+      bool codeRequired = false,
+      bool codeAccepted = true,
+      int? rssi = -60,
+    }) => sc1ReadinessChecks(
+      name: 'SC1-2063',
+      rssi: rssi,
+      info: info,
+      updateLinkOpen: linked,
+      codeRequired: codeRequired,
+      codeAccepted: codeAccepted,
+    );
+
+    test('a new SC-1 that can update passes everything', () {
+      final list = checks();
+
+      expect(list.map((c) => c.label), [
+        'Bluetooth on the SC-1',
+        'Update service on the SC-1',
+      ]);
+      expect(list.every((c) => c.ok), true);
+      expect(list.first.detail, 'SC1-2063 is connected (signal -60 dBm).');
+      expect(list.last.detail, 'Ready. It runs 1.0.0.');
+    });
+
+    test('being connected is the proof that its Bluetooth is on', () {
+      expect(checks(info: null, linked: false).first.ok, true);
+    });
+
+    test('a setup code that was not given is a failed check', () {
+      final list = checks(codeRequired: true, codeAccepted: false);
+
+      expect(list.map((c) => c.label), contains('Setup code'));
+      expect(list.firstWhere((c) => c.label == 'Setup code').ok, false);
+      expect(checks(codeRequired: true).firstWhere((c) => c.label == 'Setup code').ok, true);
+    });
+
+    test('an SC-1 without the update service says what to do', () {
+      final list = checks(info: const Sc1UpdateInfo(supported: false));
+
+      expect(list.last.ok, false);
+      expect(list.last.detail, contains('updated the usual way once'));
+      expect(checks(linked: false).last.ok, false);
+    });
+
+    test('an unknown version and an unknown signal are said plainly', () {
+      final list = checks(
+        info: const Sc1UpdateInfo(supported: true),
+        rssi: null,
+      );
+
+      expect(list.last.detail, 'Ready. Its software version is not known.');
+      expect(list.first.detail, 'SC1-2063 is connected.');
+    });
+  });
+
   group('what the SC-1 says about updating', () {
     test('an SC-1 that offers it', () {
       final info = Sc1UpdateInfo.fromSetupInfo({

@@ -174,6 +174,28 @@ void main() {
     });
   });
 
+  group('the checks of a connected SC-1', () {
+    testWidgets('a tick for what works and a cross for what does not', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Sc1ReadinessList(
+              checks: [
+                Sc1Check('Bluetooth on the SC-1', true, 'SC1-2063 is connected.'),
+                Sc1Check('Update service on the SC-1', false, 'Not available.'),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Bluetooth on the SC-1'), findsOneWidget);
+      expect(find.text('Not available.'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.cancel), findsOneWidget);
+    });
+  });
+
   group('how an update ends', () {
     Future<void> show(WidgetTester tester, Sc1UpdateOutcome outcome) async {
       await tester.pumpWidget(

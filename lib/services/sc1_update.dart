@@ -225,6 +225,51 @@ Sc1UpdateAdvice adviseSc1Update({
   return Sc1UpdateAdvice.canUpdate;
 }
 
+/// One line of "is this SC-1 ready for an update?".
+class Sc1Check {
+  final String label;
+  final bool ok;
+  final String detail;
+  const Sc1Check(this.label, this.ok, this.detail);
+}
+
+/// What the phone can tell about a connected SC-1. The Bluetooth line is always a pass: an SC-1
+/// whose Bluetooth is off or whose setup service is not running is not found by the scan and
+/// cannot be connected to, so being connected is the proof that its Bluetooth is on.
+List<Sc1Check> sc1ReadinessChecks({
+  required String? name,
+  required int? rssi,
+  required Sc1UpdateInfo? info,
+  required bool updateLinkOpen,
+  required bool codeRequired,
+  required bool codeAccepted,
+}) {
+  final installed = info?.installed;
+  final updateReady = info != null && info.supported && updateLinkOpen;
+  return [
+    Sc1Check(
+      'Bluetooth on the SC-1',
+      true,
+      '${name ?? 'The SC-1'} is connected${rssi == null ? '' : ' (signal $rssi dBm)'}.',
+    ),
+    if (codeRequired)
+      Sc1Check(
+        'Setup code',
+        codeAccepted,
+        codeAccepted ? 'Accepted.' : 'The SC-1 needs its setup code.',
+      ),
+    Sc1Check(
+      'Update service on the SC-1',
+      updateReady,
+      updateReady
+          ? (installed == null
+              ? 'Ready. Its software version is not known.'
+              : 'Ready. It runs $installed.')
+          : 'Not available. Its software has to be updated the usual way once first.',
+    ),
+  ];
+}
+
 enum Sc1UpdateState {
   idle,
   receiving,
