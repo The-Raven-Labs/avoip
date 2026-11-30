@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import '../services/phone_bluetooth.dart';
 import '../services/sc1_ble_setup.dart';
 import '../services/sc1_update.dart';
 import '../theme/app_theme.dart';
@@ -25,6 +27,38 @@ Future<Sc1UpdatePackage?> loadBundledUpdatePackage() async {
   );
 }
 
+/// An update package the person chose from the phone's files.
+class PickedUpdate {
+  final String name;
+  final Sc1UpdatePackage package;
+  const PickedUpdate(this.name, this.package);
+}
+
+/// Opens the phone's file chooser for a .zip and reads it. Null when the person cancels.
+/// A file that is too big, unreadable or not an update throws [Sc1UpdateFormatException].
+Future<PickedUpdate?> pickUpdateFromPhone() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['zip'],
+  );
+  if (file == null) return null;
+  final Uint8List bytes;
+  try {
+    final int? length = file.lengthSync() ?? await file.length();
+    if (length != null && length > Sc1UpdatePackage.maxBytes) {
+      throw const Sc1UpdateFormatException(
+        'This file is too large for an SC-1 update.',
+      );
+    }
+    bytes = await file.readAsBytes();
+  } on Sc1UpdateFormatException {
+    rethrow;
+  } catch (_) {
+    throw const Sc1UpdateFormatException('The file could not be read.');
+  }
+  return PickedUpdate(file.name, Sc1UpdatePackage.parse(bytes));
+}
+
 enum _Phase {
   scanning,
   choose,
@@ -41,12 +75,16 @@ enum _Phase {
 /// the old version back if the new one does not start.
 class Sc1UpdateScreen extends StatefulWidget {
   final Sc1BleSetup? ble;
+  final PhoneBluetoothSource bluetooth;
   final Future<Sc1UpdatePackage?> Function() loadPackage;
+  final Future<PickedUpdate?> Function() pickPackage;
 
   const Sc1UpdateScreen({
     super.key,
     this.ble,
+    this.bluetooth = const FlutterBluePlusPhoneBluetooth(),
     this.loadPackage = loadBundledUpdatePackage,
+    this.pickPackage = pickUpdateFromPhone,
   });
 
   @override
@@ -57,7 +95,10 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
   late final Sc1BleSetup _ble = widget.ble ?? Sc1BleSetup();
 
   _Phase _phase = _Phase.scanning;
+  PhoneBluetooth _phone = PhoneBluetooth.checking;
+  StreamSubscription<PhoneBluetooth>? _phoneSub;
   Sc1UpdatePackage? _package;
+  String _packageSource = 'in this app';
   String? _packageProblem;
   List<ScanResult> _devices = const [];
   ScanResult? _device;
@@ -72,11 +113,21 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
   void initState() {
     super.initState();
     unawaited(_loadPackage());
-    unawaited(_scan());
+    // The first state arrives at once; looking for the SC-1 starts when Bluetooth is on.
+    _phoneSub = widget.bluetooth.states.listen(_onPhoneBluetooth);
+  }
+
+  void _onPhoneBluetooth(PhoneBluetooth state) {
+    if (!mounted) return;
+    final wasOn = _phone == PhoneBluetooth.on;
+    setState(() => _phone = state);
+    final looking = _phase == _Phase.scanning || _phase == _Phase.choose;
+    if (state == PhoneBluetooth.on && !wasOn && looking) unawaited(_scan());
   }
 
   @override
   void dispose() {
+    unawaited(_phoneSub?.cancel());
     _client?.cancel(); // leaving while data is going out stops it; the SC-1 keeps what it has
     unawaited(_transport?.close());
     unawaited(_ble.dispose());
@@ -87,6 +138,20 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
     try {
       final package = await widget.loadPackage();
       if (mounted) setState(() => _package = package);
+    } on Sc1UpdateFormatException catch (e) {
+      if (mounted) setState(() => _packageProblem = e.message);
+    }
+  }
+
+  Future<void> _pickPackage() async {
+    try {
+      final picked = await widget.pickPackage();
+      if (picked == null || !mounted) return;
+      setState(() {
+        _package = picked.package;
+        _packageSource = 'from your phone: ${picked.name}';
+        _packageProblem = null;
+      });
     } on Sc1UpdateFormatException catch (e) {
       if (mounted) setState(() => _packageProblem = e.message);
     }
@@ -392,27 +457,102 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
   Widget _packageCard() {
     final package = _package;
     final String title, detail;
-    if (package != null) {
+    if (_packageProblem != null) {
+      title = 'This update file cannot be used';
+      detail = _packageProblem!;
+    } else if (package != null) {
       title = 'Update package: ${package.version}';
       final notes = package.notes.isEmpty ? '' : '\n${package.notes}';
-      detail = '${(package.size / 1024).ceil()} KB$notes';
-    } else if (_packageProblem != null) {
-      title = 'This app\'s update package cannot be used';
-      detail = _packageProblem!;
+      detail = '$_packageSource, ${(package.size / 1024).ceil()} KB$notes';
     } else {
-      title = 'No update package in this app';
-      detail = 'Put sc1-update.zip in assets/updates/ and build the app again.';
+      title = 'No update file yet';
+      detail =
+          'Choose the update (.zip) from your phone. Or put sc1-update.zip in '
+          'assets/updates/ and build the app again.';
     }
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.system_update_alt),
-        title: Text(title),
-        subtitle: Text(detail),
-      ),
+    final canChoose =
+        _phase != _Phase.sending &&
+        _phase != _Phase.working &&
+        _phase != _Phase.reconnecting;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.system_update_alt),
+            title: Text(title),
+            subtitle: Text(detail),
+          ),
+        ),
+        if (canChoose)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _pickPackage,
+              icon: const Icon(Icons.folder_open),
+              label: const Text('Choose update file from phone'),
+            ),
+          ),
+      ],
     );
   }
 
-  List<Widget> _body() => switch (_phase) {
+  /// Why the SC-1 cannot be looked for yet, and what to do about it.
+  List<Widget> _bluetoothHelp() {
+    final (IconData icon, String title, String message) = switch (_phone) {
+      PhoneBluetooth.off => (
+        Icons.bluetooth_disabled,
+        'Bluetooth is off on this phone',
+        widget.bluetooth.canAskToTurnOn
+            ? 'The app needs Bluetooth to reach the SC-1. Switch it on.'
+            : 'The app needs Bluetooth to reach the SC-1. Switch it on in Control Center or in Settings > Bluetooth.',
+      ),
+      PhoneBluetooth.notAllowed => (
+        Icons.bluetooth_disabled,
+        'The app is not allowed to use Bluetooth',
+        'Open the phone\'s Settings, find this app and allow Bluetooth (on Android: Nearby devices). Then come back here.',
+      ),
+      PhoneBluetooth.missing => (
+        Icons.bluetooth_disabled,
+        'This phone has no Bluetooth',
+        'An update is sent to the SC-1 over Bluetooth, so this phone cannot do it.',
+      ),
+      _ => (Icons.bluetooth_searching, 'Checking Bluetooth…', ''),
+    };
+    return [
+      Icon(icon, size: 48, color: AppTheme.textMuted),
+      const SizedBox(height: 12),
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      if (message.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppTheme.textMuted, height: 1.4),
+        ),
+      ],
+      if (_phone == PhoneBluetooth.off && widget.bluetooth.canAskToTurnOn) ...[
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: widget.bluetooth.askToTurnOn,
+          icon: const Icon(Icons.bluetooth),
+          label: const Text('Turn Bluetooth on'),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _body() {
+    final looking = _phase == _Phase.scanning || _phase == _Phase.choose;
+    if (looking && _phone != PhoneBluetooth.on) return _bluetoothHelp();
+    return _phaseBody();
+  }
+
+  List<Widget> _phaseBody() => switch (_phase) {
     _Phase.scanning || _Phase.connecting => [
       const Center(child: CircularProgressIndicator()),
       const SizedBox(height: 12),
@@ -433,11 +573,19 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
   };
 
   List<Widget> _choose() => [
+    const Row(
+      children: [
+        Icon(Icons.bluetooth_connected, size: 18, color: AppTheme.statusOnline),
+        SizedBox(width: 8),
+        Text('Bluetooth is on on this phone'),
+      ],
+    ),
+    const SizedBox(height: 16),
     Text('Controllers nearby', style: Theme.of(context).textTheme.titleMedium),
     const SizedBox(height: 8),
     if (_devices.isEmpty)
       const Text(
-        'No SC-1 found. Check it is powered on, stay within a few metres, and make sure Bluetooth is on.',
+        'No SC-1 found. Check that the SC-1 is powered on and its Bluetooth is working, and stay within a few metres.',
       ),
     for (final device in _devices)
       Card(
@@ -460,20 +608,16 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
     final package = _package;
     final info = _info;
     final installed = info?.installed;
-    String? reason;
-    if (info == null || !info.supported || _transport == null) {
-      reason =
-          'This SC-1 cannot take an update over Bluetooth yet. Its software has to be updated once the usual way first.';
-    } else if (package == null) {
-      reason = 'There is no update package in this app.';
-    } else if (installed != null && !(package.version > installed)) {
-      reason = 'This SC-1 already runs $installed, which is not older than ${package.version}.';
-    } else if (installed != null && installed.compareTo(package.minVersion) < 0) {
-      reason =
-          'This SC-1 runs $installed. It needs ${package.minVersion} or newer before this update.';
-    } else if (!info.fits(package.size)) {
-      reason = 'This update is too large for this SC-1.';
-    }
+    final advice = adviseSc1Update(
+      info: info,
+      linked: _transport != null,
+      package: package,
+    );
+    final reason = Sc1UpdateText.forAdvice(
+      advice,
+      installed: installed,
+      package: package,
+    );
     return [
       Card(
         child: ListTile(
@@ -487,14 +631,17 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
         ),
       ),
       const SizedBox(height: 16),
-      if (reason != null)
-        Text(reason, style: const TextStyle(color: AppTheme.textMuted, height: 1.4)),
-      if (reason == null)
+      if (advice == Sc1UpdateAdvice.canUpdate)
         FilledButton.icon(
           onPressed: _start,
           icon: const Icon(Icons.system_update_alt),
           label: Text('Update SC-1 to ${package!.version}'),
-        ),
+        )
+      else if (advice == Sc1UpdateAdvice.upToDate ||
+          advice == Sc1UpdateAdvice.newerOnUnit)
+        Sc1UpdateResultCard.upToDate(reason)
+      else
+        Text(reason, style: const TextStyle(color: AppTheme.textMuted, height: 1.4)),
       TextButton(onPressed: () => _backToChoose(), child: const Text('Choose another SC-1')),
     ];
   }
@@ -526,49 +673,94 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
     ];
   }
 
-  List<Widget> _result() {
-    final outcome = _outcome!;
-    final (IconData icon, Color color, String title, String message) = switch (outcome
-        .result) {
-      Sc1UpdateResult.success => (
+  List<Widget> _result() => [
+    Sc1UpdateResultCard.outcome(_outcome!, packageVersion: _package?.version),
+    const SizedBox(height: 20),
+    FilledButton(
+      onPressed: () => Navigator.of(context).pop(),
+      child: const Text('Done'),
+    ),
+  ];
+}
+
+/// The picture and words for how an update ended, or for "there is nothing to update".
+class Sc1UpdateResultCard extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String message;
+
+  const Sc1UpdateResultCard._(this.icon, this.color, this.title, this.message);
+
+  /// The SC-1 already runs this version (or a newer one): good news, not a failure.
+  const Sc1UpdateResultCard.upToDate(String message)
+    : this._(
         Icons.check_circle,
         AppTheme.statusOnline,
-        'Update successful',
-        'The SC-1 now runs ${outcome.version ?? _package?.version}.',
-      ),
-      Sc1UpdateResult.rolledBack => (
-        Icons.history,
-        AppTheme.statusWarning,
-        'Update failed, previous version restored',
-        '${Sc1UpdateText.forError(outcome.errorCode)}\n'
-            'The SC-1 is running ${outcome.version ?? 'its previous version'} again.',
-      ),
-      Sc1UpdateResult.cancelled => (
-        Icons.cancel_outlined,
-        AppTheme.textMuted,
-        'Update cancelled',
-        'The SC-1 was not changed.',
-      ),
-      Sc1UpdateResult.failed => (
-        Icons.error_outline,
-        AppTheme.statusError,
-        'Update failed',
-        '${Sc1UpdateText.forError(outcome.errorCode)}\n'
-            '${outcome.errorCode == 'timeout' ? 'Check the SC-1 and try again.' : 'The SC-1 was not changed.'}',
-      ),
-    };
-    return [
-      Icon(icon, size: 56, color: color),
-      const SizedBox(height: 12),
-      Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 8),
-      Text(message, textAlign: TextAlign.center, style: const TextStyle(height: 1.4)),
-      const SizedBox(height: 20),
-      FilledButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Done'),
-      ),
-    ];
+        'Already up to date',
+        message,
+      );
+
+  factory Sc1UpdateResultCard.outcome(
+    Sc1UpdateOutcome outcome, {
+    Sc1Version? packageVersion,
+  }) {
+    final reason = Sc1UpdateText.forError(outcome.errorCode);
+    switch (outcome.result) {
+      case Sc1UpdateResult.success:
+        return Sc1UpdateResultCard._(
+          Icons.check_circle,
+          AppTheme.statusOnline,
+          'Update successful',
+          'The SC-1 now runs ${outcome.version ?? packageVersion}.',
+        );
+      case Sc1UpdateResult.rolledBack:
+        return Sc1UpdateResultCard._(
+          Icons.history,
+          AppTheme.statusWarning,
+          'Update failed, previous version restored',
+          '$reason\nThe SC-1 is running ${outcome.version ?? 'its previous version'} again.',
+        );
+      case Sc1UpdateResult.cancelled:
+        return const Sc1UpdateResultCard._(
+          Icons.cancel_outlined,
+          AppTheme.textMuted,
+          'Update cancelled',
+          'The SC-1 was not changed.',
+        );
+      case Sc1UpdateResult.failed:
+        if (outcome.errorCode == 'version_not_newer') {
+          return Sc1UpdateResultCard.upToDate('$reason Nothing was changed.');
+        }
+        return Sc1UpdateResultCard._(
+          Icons.error_outline,
+          AppTheme.statusError,
+          'Update failed',
+          '$reason\n${outcome.errorCode == 'timeout' ? 'Check the SC-1 and try again.' : 'The SC-1 was not changed.'}',
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 56, color: color),
+        const SizedBox(height: 12),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(height: 1.4),
+        ),
+      ],
+    );
   }
 }
 

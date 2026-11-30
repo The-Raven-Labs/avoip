@@ -43,6 +43,7 @@ dependencies:
   connectivity_plus: ^6.1.5
   crypto: ^3.0.8
   archive: ^4.7.1
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:

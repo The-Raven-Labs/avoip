@@ -105,7 +105,15 @@ class Sc1UpdatePackage {
 
   int get size => bytes.length;
 
+  /// The largest package an SC-1 takes (its MAX_PACKAGE_BYTES).
+  static const maxBytes = 32 * 1024 * 1024;
+
   factory Sc1UpdatePackage.parse(Uint8List bytes) {
+    if (bytes.length > maxBytes) {
+      throw const Sc1UpdateFormatException(
+        'This file is too large for an SC-1 update.',
+      );
+    }
     final Archive archive;
     try {
       archive = ZipDecoder().decodeBytes(bytes);
@@ -174,6 +182,47 @@ class Sc1UpdateInfo {
   }
 
   bool fits(int packageBytes) => maxBytes == 0 || packageBytes <= maxBytes;
+}
+
+/// What can be done with this package on this SC-1, from what the SC-1 says it runs. The same
+/// question will be asked of a version the cloud offers, so it is kept apart from the screen.
+enum Sc1UpdateAdvice {
+  canUpdate,
+
+  /// The SC-1 already runs exactly this version.
+  upToDate,
+
+  /// The SC-1 runs a newer version than this package.
+  newerOnUnit,
+
+  /// The SC-1 is older than the package's min_version: an earlier update has to come first.
+  needsEarlierUpdate,
+  tooLarge,
+
+  /// The SC-1 has no update support (no receiver, or no trusted key): it needs a normal deploy once.
+  unsupported,
+  noPackage,
+}
+
+Sc1UpdateAdvice adviseSc1Update({
+  required Sc1UpdateInfo? info,
+  required bool linked,
+  required Sc1UpdatePackage? package,
+}) {
+  if (info == null || !info.supported || !linked) {
+    return Sc1UpdateAdvice.unsupported;
+  }
+  if (package == null) return Sc1UpdateAdvice.noPackage;
+  final installed = info.installed;
+  if (installed != null) {
+    if (installed == package.version) return Sc1UpdateAdvice.upToDate;
+    if (installed > package.version) return Sc1UpdateAdvice.newerOnUnit;
+    if (installed.compareTo(package.minVersion) < 0) {
+      return Sc1UpdateAdvice.needsEarlierUpdate;
+    }
+  }
+  if (!info.fits(package.size)) return Sc1UpdateAdvice.tooLarge;
+  return Sc1UpdateAdvice.canUpdate;
 }
 
 enum Sc1UpdateState {
@@ -280,6 +329,25 @@ class Sc1UpdateOutcome {
 /// The words the person sees for what the SC-1 reports. The codes are the SC-1's own
 /// (controller repo: ble_setup/firmware_package.py and the installer).
 class Sc1UpdateText {
+  static String forAdvice(
+    Sc1UpdateAdvice advice, {
+    Sc1Version? installed,
+    Sc1UpdatePackage? package,
+  }) => switch (advice) {
+    Sc1UpdateAdvice.upToDate =>
+      'This SC-1 already runs $installed. No update is needed.',
+    Sc1UpdateAdvice.newerOnUnit =>
+      'This SC-1 runs $installed, which is newer than this update (${package?.version}). Nothing to do.',
+    Sc1UpdateAdvice.needsEarlierUpdate =>
+      'This SC-1 runs $installed. It needs ${package?.minVersion} or newer before this update.',
+    Sc1UpdateAdvice.tooLarge => 'This update is too large for this SC-1.',
+    Sc1UpdateAdvice.unsupported =>
+      'This SC-1 cannot take an update over Bluetooth yet. Its software has to be updated once the usual way first.',
+    Sc1UpdateAdvice.noPackage =>
+      'There is no update file yet. Choose one from your phone.',
+    Sc1UpdateAdvice.canUpdate => '',
+  };
+
   static String forError(String? code) => switch (code) {
     'bad_signature' =>
       'The SC-1 refused this file: it was not signed by Authentic AV.',
@@ -302,6 +370,18 @@ class Sc1UpdateText {
     'no_space' => 'The SC-1 does not have enough free space.',
     'health_check_failed' =>
       'The new version did not start correctly.',
+    'new_code_rejected' =>
+      'The new version does not work with this SC-1\'s settings, so it was not installed.',
+    'packages_failed' =>
+      'The software packages that come with the update could not be installed.',
+    'unpack_failed' => 'The update file could not be unpacked. Try again.',
+    'no_trusted_key' =>
+      'This SC-1 cannot check update files yet. Its software has to be updated the usual way once first.',
+    'install_failed' => 'Installing the update failed.',
+    'interrupted' =>
+      'The update was interrupted, for example by a power cut. The previous version was put back.',
+    'rollback_failed' =>
+      'The update failed and the previous version could not be started again either. The SC-1 needs attention.',
     'timeout' => 'The SC-1 did not answer in time.',
     'not_installed' => 'The update did not finish on the SC-1.',
     _ => 'The update could not be installed.',
@@ -635,7 +715,12 @@ class Sc1UpdateClient {
     while (true) {
       final status = await transport.readStatus();
       onStatus?.call(status);
-      if (status.state.isFinished) return Sc1UpdateOutcome.fromStatus(status);
+      // A result kept from an earlier update, for another version, is not the answer.
+      final other =
+          status.target != null && Sc1Version.tryParse(status.target) != target;
+      if (status.state.isFinished && !other) {
+        return Sc1UpdateOutcome.fromStatus(status);
+      }
       if (status.state == Sc1UpdateState.idle) {
         final running = Sc1Version.tryParse(status.version);
         if (running == target) {

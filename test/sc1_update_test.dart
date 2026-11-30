@@ -202,6 +202,13 @@ void main() {
       }
     });
 
+    test('a file over the size an SC-1 takes is refused before it is opened', () {
+      expect(
+        () => Sc1UpdatePackage.parse(Uint8List(Sc1UpdatePackage.maxBytes + 1)),
+        throwsA(isA<Sc1UpdateFormatException>()),
+      );
+    });
+
     test('the same bytes always give the same fingerprint', () {
       final bytes = zipOf(goodManifest, padding: 50);
 
@@ -231,6 +238,88 @@ void main() {
       }
       expect(Sc1Version.tryParse(null), isNull);
       expect(Sc1Version.tryParse(140), isNull);
+    });
+  });
+
+  group('what to do with a package on an SC-1', () {
+    // The package is 1.1.0 and says min_version 1.0.0.
+    Sc1UpdateAdvice advise(String? installed, {bool supported = true, int? max}) =>
+        adviseSc1Update(
+          info: Sc1UpdateInfo(
+            supported: supported,
+            installed: Sc1Version.tryParse(installed),
+            maxBytes: max ?? 0,
+          ),
+          linked: true,
+          package: packageOf(500),
+        );
+
+    test('an SC-1 on an older version can be updated', () {
+      expect(advise('1.0.0'), Sc1UpdateAdvice.canUpdate);
+      expect(advise('1.0.9'), Sc1UpdateAdvice.canUpdate);
+    });
+
+    test('an SC-1 that already runs this version is up to date', () {
+      expect(advise('1.1.0'), Sc1UpdateAdvice.upToDate);
+    });
+
+    test('an SC-1 on a newer version needs nothing', () {
+      expect(advise('1.2.0'), Sc1UpdateAdvice.newerOnUnit);
+      expect(advise('2.0.0'), Sc1UpdateAdvice.newerOnUnit);
+    });
+
+    test('an SC-1 too old for this package needs the earlier update first', () {
+      expect(advise('0.9.0'), Sc1UpdateAdvice.needsEarlierUpdate);
+    });
+
+    test('an SC-1 whose version is unknown is offered the update', () {
+      expect(advise(null), Sc1UpdateAdvice.canUpdate);
+    });
+
+    test('a package larger than the SC-1 takes is refused', () {
+      expect(advise('1.0.0', max: 100), Sc1UpdateAdvice.tooLarge);
+    });
+
+    test('an SC-1 without update support, or no link, or no package', () {
+      expect(advise('1.0.0', supported: false), Sc1UpdateAdvice.unsupported);
+      expect(
+        adviseSc1Update(info: null, linked: true, package: packageOf(500)),
+        Sc1UpdateAdvice.unsupported,
+      );
+      expect(
+        adviseSc1Update(
+          info: const Sc1UpdateInfo(supported: true),
+          linked: false,
+          package: packageOf(500),
+        ),
+        Sc1UpdateAdvice.unsupported,
+      );
+      expect(
+        adviseSc1Update(
+          info: const Sc1UpdateInfo(supported: true),
+          linked: true,
+          package: null,
+        ),
+        Sc1UpdateAdvice.noPackage,
+      );
+    });
+
+    test('each answer has its own sentence, with the versions in it', () {
+      final package = packageOf(500);
+      const installed = Sc1Version(1, 2, 0);
+
+      String say(Sc1UpdateAdvice advice) =>
+          Sc1UpdateText.forAdvice(advice, installed: installed, package: package);
+
+      expect(say(Sc1UpdateAdvice.upToDate), contains('already runs 1.2.0'));
+      expect(say(Sc1UpdateAdvice.newerOnUnit), contains('newer than this update (1.1.0)'));
+      expect(say(Sc1UpdateAdvice.needsEarlierUpdate), contains('1.0.0 or newer'));
+      expect(say(Sc1UpdateAdvice.canUpdate), isEmpty);
+      for (final advice in Sc1UpdateAdvice.values.where(
+        (a) => a != Sc1UpdateAdvice.canUpdate,
+      )) {
+        expect(say(advice), isNotEmpty);
+      }
     });
   });
 
@@ -495,6 +584,20 @@ void main() {
       expect(outcome.errorCode, 'not_installed');
     });
 
+    test('a result kept from an update to another version is not the answer', () async {
+      final sc1 = FakeSc1(target: '1.0.5')..state = Sc1UpdateState.done;
+
+      final outcome = await Sc1UpdateClient.awaitResult(
+        sc1,
+        target: const Sc1Version(1, 1, 0),
+        poll: const Duration(milliseconds: 5),
+        timeout: const Duration(milliseconds: 40),
+      );
+
+      expect(outcome.result, Sc1UpdateResult.failed);
+      expect(outcome.errorCode, 'timeout');
+    });
+
     test('gives up after the timeout', () async {
       final sc1 = FakeSc1()..state = Sc1UpdateState.installing;
 
@@ -515,12 +618,13 @@ void main() {
         'bad_signature', 'version_not_newer', 'too_old', 'hash_mismatch',
         'size_mismatch', 'corrupt', 'not_zip', 'too_large', 'unsupported_format',
         'wrong_product', 'busy', 'no_space', 'health_check_failed', 'timeout',
-        'not_installed',
+        'not_installed', 'new_code_rejected', 'packages_failed', 'unpack_failed',
+        'no_trusted_key', 'install_failed', 'interrupted', 'rollback_failed',
       ];
       final sentences = {for (final code in codes) Sc1UpdateText.forError(code)};
 
       expect(sentences, isNot(contains('The update could not be installed.')));
-      expect(sentences.length, greaterThan(8));
+      expect(sentences.length, greaterThan(14));
     });
 
     test('a code the app does not know still gets a sentence', () {
