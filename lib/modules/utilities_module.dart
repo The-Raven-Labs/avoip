@@ -9,6 +9,7 @@ import '../services/switch_service.dart';
 import '../services/unit_status_service.dart';
 import '../services/system_reset_service.dart';
 import '../screens/sc1_ble_setup_screen.dart';
+import '../screens/sc1_update_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/switch_status_card.dart';
 
@@ -244,9 +245,54 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
             ],
             _buildBody(isMobile ? 12.0 : 16.0),
             const SizedBox(height: 32),
+            _buildUpdateSection(),
+            const SizedBox(height: 16),
             _buildResetSection(),
           ],
         ),
+      ),
+    );
+  }
+
+  // ── SC-1 software update ────────────────────────────────────────────────
+
+  Widget _buildUpdateSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.highlightGrey,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'SC-1 software update',
+            style: TextStyle(
+              color: AppTheme.textMain,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Sends a new version to the SC-1 over Bluetooth. The SC-1 needs no '
+            'internet. It keeps a backup and puts the old version back if the '
+            'new one does not start.',
+            style: TextStyle(color: AppTheme.textMuted, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const Sc1UpdateScreen()),
+                ),
+            icon: const Icon(Icons.system_update_alt),
+            label: const Text('Update SC-1'),
+          ),
+        ],
       ),
     );
   }

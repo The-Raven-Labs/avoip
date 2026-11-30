@@ -32,7 +32,7 @@
 		<string>_authenticav._tcp</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Authentic AV uses Bluetooth once to send your Wi-Fi details to the SC-1 controller.</string>
+	<string>Authentic AV uses Bluetooth to set up your SC-1 controller (sending it your Wi-Fi details) and to send it software updates.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Authentic AV needs local network access to discover and control AV-over-IP devices on your network.</string>
 	<key>UIApplicationSceneManifest</key>
