@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// A phone that is on no SC-1's Wi-Fi: network discovery finds nothing (there
 /// is no discovery plugin in a test) and the phone is not on the hotspot.
-Future<void> openWithNoSc1OnTheWifi(
+Future<void> openWhileLooking(
   WidgetTester tester, {
   required bool isAdmin,
 }) async {
@@ -18,6 +18,14 @@ Future<void> openWithNoSc1OnTheWifi(
       ),
     ),
   );
+  await tester.pump();
+}
+
+Future<void> openWithNoSc1OnTheWifi(
+  WidgetTester tester, {
+  required bool isAdmin,
+}) async {
+  await openWhileLooking(tester, isAdmin: isAdmin);
   // "Looking for your SC-1..." spins until the search gives up, so it never
   // settles: step time forward (and let the plugin calls fail) instead.
   final noSc1 = find.text('No SC-1 found');
@@ -31,6 +39,25 @@ Future<void> openWithNoSc1OnTheWifi(
 }
 
 void main() {
+  testWidgets('while the app is still looking on the Wi-Fi, an admin can already '
+      'start a Bluetooth update', (tester) async {
+    await openWhileLooking(tester, isAdmin: true);
+
+    expect(find.text('Looking for your SC-1...'), findsOneWidget);
+    await tester.tap(find.text('Update SC-1 Software (Bluetooth)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('update screen'), findsOneWidget);
+  });
+
+  testWidgets('the same button is for admins only', (tester) async {
+    await openWhileLooking(tester, isAdmin: false);
+
+    expect(find.text('Looking for your SC-1...'), findsOneWidget);
+    expect(find.text('Update SC-1 Software (Bluetooth)'), findsNothing);
+    expect(find.text('Skip'), findsOneWidget);
+  });
+
   testWidgets(
     'with no SC-1 on the Wi-Fi an admin can still update one over Bluetooth',
     (tester) async {
