@@ -239,6 +239,14 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                   onPressed: () => setState(() => _stage = _Stage.choose),
                   child: const Text('Skip'),
                 ),
+                // A software update needs only Bluetooth: no need to wait for the
+                // Wi-Fi search to give up first. Admin only, like Utilities.
+                if (widget.isAdmin)
+                  TextButton.icon(
+                    onPressed: _openSoftwareUpdate,
+                    icon: const Icon(Icons.system_update_alt, size: 18),
+                    label: const Text('Update SC-1 Software (Bluetooth)'),
+                  ),
               ],
             ),
           ),
