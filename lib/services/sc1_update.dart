@@ -420,6 +420,12 @@ class Sc1UpdateText {
     'packages_failed' =>
       'The software packages that come with the update could not be installed.',
     'unpack_failed' => 'The update file could not be unpacked. Try again.',
+    'controller_not_prepared' =>
+      'This SC-1 is not ready to take the software yet (its software folder, packages or service are missing). Nothing was changed. Contact Authentic AV.',
+    'settings_failed' =>
+      'The SC-1 could not create its settings file, so nothing was installed.',
+    'not_authorized' =>
+      'The SC-1 stopped accepting this phone (the setup code expired). Connect again and enter the code.',
     'no_trusted_key' =>
       'This SC-1 cannot check update files yet. Its software has to be updated the usual way once first.',
     'install_failed' => 'Installing the update failed.',

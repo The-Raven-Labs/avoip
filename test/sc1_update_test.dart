@@ -682,6 +682,7 @@ void main() {
         'wrong_product', 'busy', 'no_space', 'health_check_failed', 'timeout',
         'not_installed', 'new_code_rejected', 'packages_failed', 'unpack_failed',
         'no_trusted_key', 'install_failed', 'interrupted', 'rollback_failed',
+        'controller_not_prepared', 'settings_failed', 'not_authorized',
       ];
       final sentences = {for (final code in codes) Sc1UpdateText.forError(code)};
 
