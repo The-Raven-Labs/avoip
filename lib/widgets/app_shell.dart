@@ -10,8 +10,12 @@ import '../modules/help_module.dart';
 import '../modules/users_module.dart';
 import '../modules/utilities_module.dart';
 import '../screens/login_screen.dart';
+import '../config/api_config.dart';
 import '../config/session.dart';
+import '../screens/server_setup_screen.dart';
+import '../screens/sc1_update_screen.dart';
 import '../services/network_binding.dart';
+import 'no_controller_banner.dart';
 
 class AppShell extends StatefulWidget {
   final bool isAdmin;
@@ -96,8 +100,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final hasDevices =
         AppState.instance.sources.isNotEmpty ||
         AppState.instance.destinationsByLocation.isNotEmpty;
+    // With no controller yet the first job is the Bluetooth update, which is in
+    // Utilities; Discovery would only say there is nothing to scan.
     final startTab =
-        widget.isAdmin && !hasDevices ? AppTabs.discovery : AppTabs.operate;
+        !ApiConfig.isConfigured && widget.isAdmin
+            ? AppTabs.utilities
+            : widget.isAdmin && !hasDevices
+            ? AppTabs.discovery
+            : AppTabs.operate;
     _selectedIndex = _visibleItems.indexWhere((i) => i['id'] == startTab);
     AppState.instance.currentTab.value = startTab;
     AppState.instance.currentTab.addListener(_syncTabIndex);
@@ -175,6 +185,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  // From the "not connected" banner: look for the controller on the Wi-Fi. When one
+  // is found the tabs are built again, so each one loads from it.
+  Future<void> _findController() async {
+    final connected = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder:
+            (_) => ServerSetupScreen(isAdmin: widget.isAdmin, returnToApp: true),
+      ),
+    );
+    if (connected != true || !mounted) return;
+    setState(() {});
+    unawaited(AppState.instance.refreshDevices(minInterval: Duration.zero));
+  }
+
+  void _openSoftwareUpdate() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const Sc1UpdateScreen()));
+  }
+
   Future<void> _retryNow() async {
     setState(() => _retrying = true);
     await AppState.instance.refreshDevices(minInterval: Duration.zero);
@@ -227,6 +257,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              // The controller may not be installed yet (a new SC-1) or may have
+              // stopped: a Bluetooth update is how it gets (back) there.
+              if (widget.isAdmin)
+                TextButton(
+                  onPressed: _openSoftwareUpdate,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('Bluetooth update'),
+                ),
               _retrying
                   ? const Padding(
                     padding: EdgeInsets.all(12),
@@ -498,17 +536,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ),
       body: Column(
         children: [
+          if (!ApiConfig.isConfigured)
+            NoControllerBanner(
+              onFind: _findController,
+              onUpdate: widget.isAdmin ? _openSoftwareUpdate : null,
+            ),
           _buildLinkBanner(),
           Expanded(
             child: IndexedStack(
               index: _selectedIndex,
               children: [
                 // Hidden tabs keep their state but stop tickers and preview
-                // polling.
+                // polling. The key makes each tab start over when the phone
+                // gets connected to a controller, so it loads from it.
                 for (int i = 0; i < visibleItems.length; i++)
                   TickerMode(
                     enabled: i == _selectedIndex,
-                    child: visibleItems[i]['module'] as Widget,
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        '${visibleItems[i]['id']}:${ApiConfig.isConfigured}',
+                      ),
+                      child: visibleItems[i]['module'] as Widget,
+                    ),
                   ),
               ],
             ),

@@ -134,7 +134,8 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
   }
 
   Future<void> _load() async {
-    if (_loading) return;
+    // Without a controller there is nothing to read; the banner above says so.
+    if (_loading || !ApiConfig.isConfigured) return;
     setState(() => _loading = true);
     // The switch is asked separately: reading the boxes takes a few seconds,
     // and neither should hold up (or fail) the other.
@@ -180,6 +181,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 700;
+    final connected = ApiConfig.isConfigured;
     return RefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
@@ -205,7 +207,9 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
                     ),
                   ),
                 ),
-                if (_loading)
+                if (!connected)
+                  const SizedBox.shrink()
+                else if (_loading)
                   const Padding(
                     padding: EdgeInsets.all(12),
                     child: SizedBox(
@@ -230,7 +234,10 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
             ),
             const SizedBox(height: 4),
             Text(
-              _updatedAt == null
+              !connected
+                  ? 'The status of the boxes and the switch needs the Wi-Fi '
+                      'connection to the SC-1.'
+                  : _updatedAt == null
                   ? 'Live status read from each box.'
                   : 'Live status read from each box. Updated '
                       '${_updatedAt!.hour.toString().padLeft(2, '0')}:'
@@ -239,15 +246,20 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
               style: const TextStyle(color: AppTheme.textMuted),
             ),
             const SizedBox(height: 24),
-            if (_buildSwitchCard() case final card?) ...[
-              card,
-              const SizedBox(height: 24),
+            if (connected) ...[
+              if (_buildSwitchCard() case final card?) ...[
+                card,
+                const SizedBox(height: 24),
+              ],
+              _buildBody(isMobile ? 12.0 : 16.0),
+              const SizedBox(height: 32),
             ],
-            _buildBody(isMobile ? 12.0 : 16.0),
-            const SizedBox(height: 32),
             _buildUpdateSection(),
-            const SizedBox(height: 16),
-            _buildResetSection(),
+            // A factory reset is a request to the controller.
+            if (connected) ...[
+              const SizedBox(height: 16),
+              _buildResetSection(),
+            ],
           ],
         ),
       ),

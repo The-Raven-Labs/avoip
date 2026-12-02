@@ -11,23 +11,35 @@ import '../services/network_binding.dart';
 import 'sc1_ble_setup_screen.dart';
 import 'sc1_update_screen.dart';
 
-/// Shown right after login so the client can point the app at their AV
-/// controller. Controllers announce themselves on the network, so they are
-/// listed here to pick from; typing the IP is the fallback.
+/// Shown right after login so the app can find the client's AV controller on
+/// the Wi-Fi. Controllers announce themselves on the network, so they are listed
+/// here to pick from; typing the IP is the fallback.
 ///
-/// A software update needs no Wi-Fi (it goes over Bluetooth), so admins can
-/// start one from here without the app ever finding an SC-1 on the network.
+/// Finding none is not a dead end. A software update goes over Bluetooth and the
+/// Wi-Fi setup needs no controller either, so the app opens anyway and says which
+/// tabs need the Wi-Fi (AppShell's banner). That banner opens this screen again,
+/// with [returnToApp], to look for the controller once the phone is on the Wi-Fi.
 class ServerSetupScreen extends StatefulWidget {
   final bool isAdmin;
+
+  /// Opened from inside the app to find a controller: closes with `true` once
+  /// connected, or `false` if cancelled, instead of opening the app again.
+  final bool returnToApp;
 
   /// The software update screen; tests put a stand-in here.
   @visibleForTesting
   final WidgetBuilder? softwareUpdate;
 
+  /// The main app; tests put a stand-in here.
+  @visibleForTesting
+  final WidgetBuilder? app;
+
   const ServerSetupScreen({
     super.key,
     required this.isAdmin,
+    this.returnToApp = false,
     this.softwareUpdate,
+    this.app,
   });
 
   @override
@@ -38,8 +50,9 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
   late final TextEditingController _ipCtrl;
   String? _error;
   bool _searching = false;
-  // checking → straight to the app if an SC-1 answers; otherwise the
-  // choice between connecting to an existing SC-1 or setting up a new one.
+  // checking → straight to the app, connected if an SC-1 answers and not if none
+  // does; the list of controllers (connect) only when there are several, or
+  // when this screen was opened to look for one.
   _Stage _stage = _Stage.checking;
   List<FoundController> _found = const [];
 
@@ -79,15 +92,27 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
       await _connect(_found.single.ip, hostname: _found.single.hostname);
       return;
     }
-    setState(() => _stage = _found.isEmpty ? _Stage.choose : _Stage.connect);
+    if (_found.isEmpty && !widget.returnToApp) return _enterApp();
+    setState(() => _stage = _Stage.connect);
   }
 
+  // A controller answered: this phone is connected to it.
   void _openApp() {
+    if (!mounted) return;
+    if (widget.returnToApp) {
+      Navigator.pop(context, true);
+    } else {
+      _enterApp();
+    }
+  }
+
+  // The main app, with or without a controller.
+  void _enterApp() {
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => AppShell(isAdmin: widget.isAdmin),
+        builder: widget.app ?? (context) => AppShell(isAdmin: widget.isAdmin),
       ),
     );
   }
@@ -163,9 +188,16 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
   @override
   Widget build(BuildContext context) {
     if (_stage == _Stage.checking) return _buildChecking();
-    if (_stage == _Stage.choose) return _buildSetupPaths();
     return Scaffold(
       backgroundColor: AppTheme.backgroundLight,
+      appBar:
+          widget.returnToApp
+              ? AppBar(
+                backgroundColor: AppTheme.backgroundLight,
+                elevation: 0,
+                foregroundColor: AppTheme.brandTextPrimary,
+              )
+              : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -177,7 +209,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                 children: [
                   const Icon(
                     Icons.dns_outlined,
-                    color: Colors.white70,
+                    color: AppTheme.brandTextMuted,
                     size: 48,
                   ),
                   const SizedBox(height: 24),
@@ -190,7 +222,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                   const Text(
                     'Pick the controller on this network, or enter its IP address.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70),
+                    style: TextStyle(color: AppTheme.brandTextSecondary),
                   ),
                   const SizedBox(height: 32),
                   _panel(child: _buildFoundList()),
@@ -232,16 +264,19 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                 const Text(
                   'Make sure this phone is on the same Wi-Fi as your SC-1.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
+                  style: TextStyle(color: AppTheme.brandTextSecondary),
                 ),
                 const SizedBox(height: 24),
                 TextButton(
-                  onPressed: () => setState(() => _stage = _Stage.choose),
-                  child: const Text('Skip'),
+                  onPressed:
+                      widget.returnToApp
+                          ? () => Navigator.pop(context, false)
+                          : _enterApp,
+                  child: Text(widget.returnToApp ? 'Cancel' : 'Skip'),
                 ),
                 // A software update needs only Bluetooth: no need to wait for the
                 // Wi-Fi search to give up first. Admin only, like Utilities.
-                if (widget.isAdmin)
+                if (widget.isAdmin && !widget.returnToApp)
                   TextButton.icon(
                     onPressed: _openSoftwareUpdate,
                     icon: const Icon(Icons.system_update_alt, size: 18),
@@ -273,118 +308,14 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
     );
   }
 
-  Widget _buildSetupPaths() {
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundLight,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.settings_input_antenna,
-                    color: Colors.white70,
-                    size: 48,
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'No SC-1 found',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    "We couldn't find an SC-1 on this Wi-Fi. Is yours already "
-                    'set up, or is it new?',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white70, height: 1.4),
-                  ),
-                  const SizedBox(height: 28),
-                  _setupChoice(
-                    icon: Icons.link_rounded,
-                    title: 'Connect to Existing SC-1',
-                    subtitle:
-                        'Already set up, or plugged into your network. Join '
-                        'the same Wi-Fi (or the dedicated AV Wi-Fi), then '
-                        'search or enter its IP.',
-                    onTap: () {
-                      setState(() => _stage = _Stage.connect);
-                      _search(retryIfEmpty: false);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _setupChoice(
-                    icon: Icons.bluetooth,
-                    title: 'Set Up New SC-1',
-                    subtitle:
-                        'First time, or after a reset. Send it your Wi-Fi '
-                        'over Bluetooth.',
-                    onTap: _openBluetoothSetup,
-                  ),
-                  // Admin only, like Utilities where the same screen is.
-                  if (widget.isAdmin) ...[
-                    const SizedBox(height: 12),
-                    _setupChoice(
-                      icon: Icons.system_update_alt,
-                      title: 'Update SC-1 Software',
-                      subtitle:
-                          'Send a new version to an SC-1 over Bluetooth. '
-                          'No Wi-Fi or internet needed.',
-                      onTap: _openSoftwareUpdate,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _setupChoice({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      color: AppTheme.highlightGrey,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 10,
-        ),
-        leading: Icon(icon, color: Colors.white70),
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(subtitle, style: const TextStyle(color: Colors.white70)),
-        ),
-        trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-      ),
-    );
-  }
-
   Widget _panel({required Widget child}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.5),
+        color: AppTheme.brandBackgroundSecondary,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: AppTheme.brandBorder),
       ),
       child: child,
     );
@@ -400,7 +331,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
               child: Text(
                 'Controllers on this network',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppTheme.brandTextPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -411,13 +342,16 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white70,
+                  color: AppTheme.brandPrimary,
                 ),
               )
             else
               IconButton(
                 onPressed: () => _search(retryIfEmpty: false),
-                icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
+                icon: const Icon(
+                  Icons.refresh_rounded,
+                  color: AppTheme.brandTextMuted,
+                ),
                 tooltip: 'Search again',
                 visualDensity: VisualDensity.compact,
               ),
@@ -425,18 +359,24 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
         ),
         const SizedBox(height: 8),
         if (_searching && _found.isEmpty)
-          const Text('Searching...', style: TextStyle(color: Colors.grey))
+          const Text(
+            'Searching...',
+            style: TextStyle(color: AppTheme.brandTextSecondary),
+          )
         else if (_found.isEmpty)
           const Text(
             'No controller found. Make sure this phone is on the same Wi-Fi as your SC-1 controller, or enter its IP below.',
-            style: TextStyle(color: Colors.grey, height: 1.4),
+            style: TextStyle(color: AppTheme.brandTextSecondary, height: 1.4),
           ),
         for (final controller in _found)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Material(
-              color: AppTheme.highlightGrey,
-              borderRadius: BorderRadius.circular(12),
+              color: AppTheme.brandCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: AppTheme.brandBorder),
+              ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap:
@@ -451,7 +391,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                     children: [
                       const Icon(
                         Icons.router_outlined,
-                        color: Colors.greenAccent,
+                        color: AppTheme.brandSuccess,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -461,7 +401,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                             Text(
                               controller.label,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppTheme.brandTextPrimary,
                                 fontWeight: FontWeight.bold,
                               ),
                               maxLines: 1,
@@ -470,7 +410,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                             Text(
                               controller.ip,
                               style: const TextStyle(
-                                color: Colors.grey,
+                                color: AppTheme.brandTextMuted,
                                 fontSize: 12,
                               ),
                             ),
@@ -479,7 +419,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
                       ),
                       const Icon(
                         Icons.chevron_right_rounded,
-                        color: Colors.white54,
+                        color: AppTheme.brandTextMuted,
                       ),
                     ],
                   ),
@@ -491,6 +431,12 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
     );
   }
 
+  static OutlineInputBorder _ipBorder(Color color, {double width = 1}) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   Widget _buildManualEntry() {
     return Column(
       children: [
@@ -500,14 +446,23 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
           ],
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: AppTheme.brandTextPrimary),
           decoration: InputDecoration(
             labelText: 'Controller IP address',
-            labelStyle: const TextStyle(color: Colors.grey),
+            labelStyle: const TextStyle(color: AppTheme.brandTextMuted),
             hintText: '192.168.22.11',
-            hintStyle: TextStyle(color: Colors.grey.shade700),
-            prefixIcon: const Icon(Icons.wifi_tethering, color: Colors.white54),
-            border: InputBorder.none,
+            hintStyle: const TextStyle(color: AppTheme.brandTextMuted),
+            prefixIcon: const Icon(
+              Icons.wifi_tethering,
+              color: AppTheme.brandTextMuted,
+            ),
+            filled: true,
+            fillColor: AppTheme.brandCard,
+            border: _ipBorder(AppTheme.brandBorderInput),
+            enabledBorder: _ipBorder(AppTheme.brandBorderInput),
+            focusedBorder: _ipBorder(AppTheme.brandPrimary, width: 1.6),
+            errorBorder: _ipBorder(AppTheme.brandError),
+            focusedErrorBorder: _ipBorder(AppTheme.brandError, width: 1.6),
             errorText: _error,
           ),
           onSubmitted: (_) => _continueWithTypedIp(),
@@ -519,8 +474,8 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
           child: ElevatedButton(
             onPressed: _continueWithTypedIp,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.accentWhite,
-              foregroundColor: Colors.black,
+              backgroundColor: AppTheme.brandPrimary,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -536,4 +491,4 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
   }
 }
 
-enum _Stage { checking, choose, connect }
+enum _Stage { checking, connect }
