@@ -11,7 +11,9 @@ import '../models/device_model.dart';
 import '../theme/app_theme.dart';
 
 /// Tile preview of a controller `preview_url` (the box's current JPEG frame).
-/// Polls once a second, but only while the tile is on screen, its tab or
+/// Polls once a second (slower when many previews are built, see
+/// [previewPollInterval]; never more than a few requests at once), but only
+/// while the tile is on screen, its tab or
 /// route is active and the app is in the foreground. On an error the last
 /// good frame stays up with an "OFFLINE" badge. A 404 reloads the device
 /// list, because device ids change when the controller restarts.
@@ -38,14 +40,28 @@ class PolledPreview extends StatefulWidget {
   State<PolledPreview> createState() => _PolledPreviewState();
 }
 
+/// How often each preview polls when [previews] of them are built at once:
+/// once a second for a handful, slower as the screen fills up, so a site with
+/// 100+ boxes does not turn into a flood of requests to the controller.
+@visibleForTesting
+Duration previewPollInterval(int previews) =>
+    Duration(milliseconds: math.min(5000, math.max(1000, previews * 100)));
+
 class _PolledPreviewState extends State<PolledPreview> with _JpegFrameDisplay {
-  static const Duration _interval = Duration(seconds: 1);
   static const Duration _timeout = Duration(seconds: 3);
+  // At most this many frame requests are in flight at once, across all tiles.
+  static const int _maxConcurrentPolls = 6;
 
   // Shared so every tile reuses connections to the controller.
   static final http.Client _client = http.Client();
+  // Every built preview. Only tiles near the screen exist (the lists are
+  // lazy), so this is about how many are being watched.
+  static final Set<_PolledPreviewState> _built = {};
+  static int _pollsRunning = 0;
+  static final math.Random _random = math.Random();
 
   Timer? _timer;
+  Timer? _retry;
   bool _inFlight = false;
   bool _offline = false;
   ValueListenable<TickerModeData>? _tickerMode;
@@ -54,9 +70,18 @@ class _PolledPreviewState extends State<PolledPreview> with _JpegFrameDisplay {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(_interval, (_) => _poll());
+    _built.add(this);
+    _schedule();
     // Fetch the first frame right after layout, not a full interval later.
     WidgetsBinding.instance.addPostFrameCallback((_) => _poll());
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    _timer = Timer(previewPollInterval(_built.length), () {
+      _poll();
+      _schedule();
+    });
   }
 
   @override
@@ -76,7 +101,9 @@ class _PolledPreviewState extends State<PolledPreview> with _JpegFrameDisplay {
 
   @override
   void dispose() {
+    _built.remove(this);
     _timer?.cancel();
+    _retry?.cancel();
     super.dispose();
   }
 
@@ -105,7 +132,17 @@ class _PolledPreviewState extends State<PolledPreview> with _JpegFrameDisplay {
 
   Future<void> _poll() async {
     if (!mounted || _inFlight || widget.deviceOffline || !_isVisible) return;
+    if (_pollsRunning >= _maxConcurrentPolls) {
+      // All request slots are busy: try again shortly (randomly, so the tiles
+      // that waited do not all come back at the same moment).
+      _retry ??= Timer(Duration(milliseconds: 100 + _random.nextInt(300)), () {
+        _retry = null;
+        _poll();
+      });
+      return;
+    }
     _inFlight = true;
+    _pollsRunning++;
     final url = widget.url;
     var shown = false;
     try {
@@ -120,6 +157,7 @@ class _PolledPreviewState extends State<PolledPreview> with _JpegFrameDisplay {
       // Timeouts and network errors count as offline.
     } finally {
       _inFlight = false;
+      _pollsRunning--;
     }
     if (mounted && url == widget.url && _offline == shown) {
       setState(() => _offline = !shown);

@@ -120,6 +120,14 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                   decoration: BoxDecoration(
                     color: AppTheme.backgroundLight,
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.brandBorder),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x29111827),
+                        blurRadius: 24,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -145,7 +153,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                           Text(
                             'Modify parameters for ${device.name}',
                             style: const TextStyle(
-                              color: Colors.grey,
+                              color: AppTheme.textMuted,
                               fontSize: 13,
                               fontWeight: FontWeight.normal,
                             ),
@@ -155,25 +163,27 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Divider(color: Colors.white12, height: 24),
+                          const Divider(color: AppTheme.brandBorder, height: 24),
                           TextField(
                             controller: nameCtrl,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppTheme.textMain,
                               fontSize: 15,
                             ),
                             decoration: InputDecoration(
                               labelText: 'Alias Name',
-                              labelStyle: const TextStyle(color: Colors.grey),
+                              labelStyle: const TextStyle(color: AppTheme.textMuted),
                               prefixIcon: const Icon(
                                 Icons.abc,
-                                color: Colors.white38,
+                                color: AppTheme.textMuted,
                               ),
                               filled: true,
-                              fillColor: Colors.black26,
+                              fillColor: AppTheme.highlightGrey,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide.none,
+                                borderSide: const BorderSide(
+                                  color: AppTheme.brandBorderInput,
+                                ),
                               ),
                             ),
                           ),
@@ -181,21 +191,23 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                           TextField(
                             controller: locCtrl,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: AppTheme.textMain,
                               fontSize: 15,
                             ),
                             decoration: InputDecoration(
                               labelText: 'Deployment Zone',
-                              labelStyle: const TextStyle(color: Colors.grey),
+                              labelStyle: const TextStyle(color: AppTheme.textMuted),
                               prefixIcon: const Icon(
                                 Icons.place_outlined,
-                                color: Colors.white38,
+                                color: AppTheme.textMuted,
                               ),
                               filled: true,
-                              fillColor: Colors.black26,
+                              fillColor: AppTheme.highlightGrey,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: BorderSide.none,
+                                borderSide: const BorderSide(
+                                  color: AppTheme.brandBorderInput,
+                                ),
                               ),
                             ),
                           ),
@@ -253,8 +265,8 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                             ),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.accentWhite,
-                                foregroundColor: Colors.black,
+                                backgroundColor: AppTheme.brandPrimary,
+                                foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -432,19 +444,22 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
             ? 'CHECKING'
             : 'OFFLINE';
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.highlightGrey,
+    // The whole card opens the editor (it used to be a tiny icon only).
+    return Material(
+      color: AppTheme.highlightGrey,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
+        side: BorderSide(
           color:
-              isOnline || isChecking
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : Colors.redAccent,
+              isOnline || isChecking ? AppTheme.brandBorder : Colors.redAccent,
         ),
       ),
-      child: Row(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _showEditDeviceDialog(dev),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildDeviceIcon(dev),
@@ -507,6 +522,8 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
             onTap: () => _showEditDeviceDialog(dev),
           ),
         ],
+          ),
+        ),
       ),
     );
   }
@@ -546,7 +563,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
           decoration: BoxDecoration(
             color: AppTheme.backgroundLight,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white10),
+            border: Border.all(color: AppTheme.brandBorder),
           ),
           // A play button for sources, a screen for displays.
           child: Icon(
@@ -583,15 +600,15 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
         message: tooltip ?? '',
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
-            padding: const EdgeInsets.all(6),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+              color: AppTheme.brandPrimarySoft,
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 14, color: Colors.white70),
+            child: Icon(icon, size: 22, color: AppTheme.brandPrimary),
           ),
         ),
       ),

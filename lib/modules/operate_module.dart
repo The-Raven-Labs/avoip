@@ -15,7 +15,13 @@ class OperateModule extends StatefulWidget {
   State<OperateModule> createState() => _OperateModuleState();
 }
 
+enum _StatusFilter { all, online, offline, idle }
+
 class _OperateModuleState extends State<OperateModule> {
+  // More displays than this, in more than one location: the locations start
+  // collapsed, so the page is a short list of rooms to pick from.
+  static const int _autoCollapseOver = 30;
+
   ViewMode _viewMode = ViewMode.largeGrid;
   bool _isSourcesView = false;
 
@@ -27,33 +33,84 @@ class _OperateModuleState extends State<OperateModule> {
   final Map<String, bool> _expandedLocations = {};
   String? _selectedDestinationId;
 
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+  _StatusFilter _filter = _StatusFilter.all;
+
+  // Built once per rebuild, so a tile never scans every source or route.
+  Map<String, Device> _sourcesById = {};
+  Map<String, int> _routedCounts = {};
+
   List<Device> get _allDestinations =>
       _destinationsByLocation.values.expand((d) => d).toList();
 
   @override
-  void initState() {
-    super.initState();
-    for (final loc in _destinationsByLocation.keys) {
-      _expandedLocations[loc] = true;
-    }
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
+
+  void _reindex() {
+    _sourcesById = {for (final s in _sources) s.id: s};
+    final counts = <String, int>{};
+    for (final sourceId in _activeRoutes.values) {
+      if (sourceId != null) counts[sourceId] = (counts[sourceId] ?? 0) + 1;
+    }
+    _routedCounts = counts;
+  }
+
+  bool get _filtering =>
+      _query.trim().isNotEmpty || _filter != _StatusFilter.all;
+
+  bool _matchesQuery(Device d) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final routed = _isSourcesView ? null : _routedSource(d);
+    return d.name.toLowerCase().contains(q) ||
+        d.ip.toLowerCase().contains(q) ||
+        d.location.toLowerCase().contains(q) ||
+        (routed?.name.toLowerCase().contains(q) ?? false);
+  }
+
+  // A screen showing no source, or a source no screen is showing.
+  bool _isIdle(Device d) =>
+      _isSourcesView
+          ? (_routedCounts[d.id] ?? 0) == 0
+          : _routedSource(d) == null;
+
+  bool _matchesStatus(Device d) => switch (_filter) {
+    _StatusFilter.all => true,
+    _StatusFilter.online => d.status != DeviceStatus.offline,
+    _StatusFilter.offline => d.status == DeviceStatus.offline,
+    _StatusFilter.idle => _isIdle(d),
+  };
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: AppState.instance.stateVersionNotifier,
       builder: (context, _, child) {
+        _reindex();
         final isMobile = MediaQuery.of(context).size.width < 600;
+        final everything = _isSourcesView ? _sources : _allDestinations;
+        final pool = everything.where(_matchesQuery).toList();
         return Column(
           children: [
             _buildControlHeader(isMobile),
+            if (everything.isNotEmpty) _buildFilterBar(pool),
             Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(isMobile ? 12 : 20),
-                child:
-                    _isSourcesView
-                        ? _buildSourcesList(isMobile)
-                        : _buildDestinationsList(isMobile),
+              // Slivers build only the tiles on (or just off) the screen, so
+              // 100 or 1000 screens scroll as smoothly as 10.
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.all(isMobile ? 12 : 20),
+                    sliver:
+                        _isSourcesView
+                            ? _buildSourcesSliver(pool, isMobile)
+                            : _buildDestinationsSliver(isMobile),
+                  ),
+                ],
               ),
             ),
           ],
@@ -62,17 +119,143 @@ class _OperateModuleState extends State<OperateModule> {
     );
   }
 
-  Widget _buildDestinationsList(bool isMobile) {
-    if (_destinationsByLocation.isEmpty) {
-      return _emptyState('No displays yet.');
+  Widget _buildFilterBar(List<Device> pool) {
+    final offline = pool.where((d) => d.status == DeviceStatus.offline).length;
+    final idle = pool.where(_isIdle).length;
+
+    Widget chip(_StatusFilter value, String label, int count) {
+      final selected = _filter == value;
+      return ChoiceChip(
+        label: Text('$label $count'),
+        selected: selected,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        selectedColor: AppTheme.brandPrimary,
+        labelStyle: TextStyle(
+          color: selected ? Colors.white : AppTheme.brandTextMuted,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
+        onSelected: (_) => setState(() => _filter = value),
+      );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children:
-          _destinationsByLocation.entries.map((entry) {
-            return _buildLocationGroup(entry.key, entry.value, isMobile);
-          }).toList(),
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      decoration: const BoxDecoration(
+        color: AppTheme.backgroundLight,
+        border: Border(bottom: BorderSide(color: AppTheme.brandBorder)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _search,
+            onChanged: (value) => setState(() => _query = value),
+            textInputAction: TextInputAction.search,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText:
+                  _isSourcesView
+                      ? 'Search sources'
+                      : 'Search screens, rooms or sources',
+              prefixIcon: const Icon(Icons.search_rounded, size: 18),
+              suffixIcon:
+                  _query.isEmpty
+                      ? null
+                      : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        tooltip: 'Clear search',
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppTheme.brandBorder),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              chip(_StatusFilter.all, 'All', pool.length),
+              chip(_StatusFilter.online, 'Online', pool.length - offline),
+              chip(_StatusFilter.offline, 'Offline', offline),
+              chip(
+                _StatusFilter.idle,
+                _isSourcesView ? 'Not in use' : 'No source',
+                idle,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
+  }
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() {
+      _query = '';
+      _filter = _StatusFilter.all;
+    });
+  }
+
+  Widget _noMatches() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Nothing matches.',
+              style: TextStyle(color: Colors.grey, fontSize: 13),
+            ),
+            TextButton(
+              onPressed: _clearFilters,
+              child: const Text('Clear search and filters'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDestinationsSliver(bool isMobile) {
+    final groups = _destinationsByLocation;
+    if (groups.isEmpty) {
+      return SliverToBoxAdapter(child: _emptyState('No displays yet.'));
+    }
+    final totalDisplays = _allDestinations.length;
+    final slivers = <Widget>[];
+    for (final entry in groups.entries) {
+      final shown =
+          entry.value
+              .where((d) => _matchesQuery(d) && _matchesStatus(d))
+              .toList();
+      if (shown.isEmpty) continue;
+      slivers.add(
+        _buildLocationGroup(
+          entry.key,
+          entry.value.length,
+          shown,
+          groups.length,
+          totalDisplays,
+          isMobile,
+        ),
+      );
+    }
+    if (slivers.isEmpty) return SliverToBoxAdapter(child: _noMatches());
+    return SliverMainAxisGroup(slivers: slivers);
   }
 
   Widget _emptyState(String title) {
@@ -88,128 +271,138 @@ class _OperateModuleState extends State<OperateModule> {
     );
   }
 
-  Widget _buildSourcesList(bool isMobile) {
-    if (_sources.isEmpty) return _emptyState('No sources yet.');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Active Transmitters',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.brandTextPrimary,
+  Widget _buildSourcesSliver(List<Device> pool, bool isMobile) {
+    if (_sources.isEmpty) {
+      return SliverToBoxAdapter(child: _emptyState('No sources yet.'));
+    }
+    final shown = pool.where(_matchesStatus).toList();
+    return SliverMainAxisGroup(
+      slivers: [
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: Text(
+              'Active Transmitters',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.brandTextPrimary,
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 16),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 400,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            mainAxisExtent: 100,
+        if (shown.isEmpty)
+          SliverToBoxAdapter(child: _noMatches())
+        else
+          SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 400,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              mainAxisExtent: 100,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _buildSourceCard(shown[index]),
+              childCount: shown.length,
+              addAutomaticKeepAlives: false,
+            ),
           ),
-          itemCount: _sources.length,
-          itemBuilder: (context, index) {
-            final source = _sources[index];
-            final routedCount =
-                _activeRoutes.values.where((v) => v == source.id).length;
+      ],
+    );
+  }
 
-            return InkWell(
-              onTap: () => showDisplayPicker(context, source),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppTheme.highlightGrey,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.brandBorder),
+  Widget _buildSourceCard(Device source) {
+    final routedCount = _routedCounts[source.id] ?? 0;
+
+    return InkWell(
+      onTap: () => showDisplayPicker(context, source),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.highlightGrey,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.brandBorder),
+        ),
+        child: Row(
+          children: [
+            if (source.previewUrl != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 85,
+                  height: 48,
+                  child: PolledPreview(
+                    key: ValueKey(source.id),
+                    url: source.previewUrl!,
+                    deviceOffline: source.status == DeviceStatus.offline,
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    if (source.previewUrl != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SizedBox(
-                          width: 85,
-                          height: 48,
-                          child: PolledPreview(
-                            key: ValueKey(source.id),
-                            url: source.previewUrl!,
-                            deviceOffline:
-                                source.status == DeviceStatus.offline,
-                          ),
-                        ),
-                      )
-                    else
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppTheme.brandPrimarySoft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.cast_rounded,
-                          color: AppTheme.brandPrimary,
-                        ),
-                      ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            source.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.brandTextPrimary,
-                            ),
-                          ),
-                          Text(
-                            source.ip,
-                            style: TextStyle(
-                              color: AppTheme.brandTextMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color:
-                            routedCount > 0
-                                ? AppTheme.brandSuccessBackground
-                                : AppTheme.brandBackgroundSecondary,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '$routedCount Active',
-                        style: TextStyle(
-                          color:
-                              routedCount > 0
-                                  ? AppTheme.brandSuccess
-                                  : AppTheme.brandTextMuted,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
+              )
+            else
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppTheme.brandPrimarySoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.cast_rounded,
+                  color: AppTheme.brandPrimary,
                 ),
               ),
-            );
-          },
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    source.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.brandTextPrimary,
+                    ),
+                  ),
+                  Text(
+                    source.ip,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTheme.brandTextMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color:
+                    routedCount > 0
+                        ? AppTheme.brandSuccessBackground
+                        : AppTheme.brandBackgroundSecondary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '$routedCount Active',
+                style: TextStyle(
+                  color:
+                      routedCount > 0
+                          ? AppTheme.brandSuccess
+                          : AppTheme.brandTextMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -501,99 +694,132 @@ class _OperateModuleState extends State<OperateModule> {
 
   Widget _buildLocationGroup(
     String location,
+    int totalInLocation,
     List<Device> devices,
+    int groupCount,
+    int totalDisplays,
     bool isMobile,
   ) {
-    final isExpanded = _expandedLocations[location] ?? true;
+    // Searching opens every room that has a match; otherwise a big site
+    // starts collapsed. A tap on the header always wins.
+    final defaultExpanded =
+        _filtering || !(groupCount > 1 && totalDisplays > _autoCollapseOver);
+    final isExpanded = _expandedLocations[location] ?? defaultExpanded;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: AppTheme.highlightGrey,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.brandBorder),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap:
-                () =>
-                    setState(() => _expandedLocations[location] = !isExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      location,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+    return SliverMainAxisGroup(
+      slivers: [
+        PinnedHeaderSliver(
+          child: _buildGroupHeader(
+            location,
+            totalInLocation,
+            devices.length,
+            isExpanded,
+            defaultExpanded,
+          ),
+        ),
+        if (isExpanded)
+          SliverPadding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            sliver:
+                _viewMode != ViewMode.list
+                    ? SliverGrid(
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent:
+                            _viewMode == ViewMode.largeGrid ? 260 : 160,
+                        crossAxisSpacing: isMobile ? 12 : 16,
+                        mainAxisSpacing: isMobile ? 12 : 16,
+                        mainAxisExtent:
+                            _viewMode == ViewMode.largeGrid ? 200 : 180,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.brandPrimarySoft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${devices.length} display${devices.length == 1 ? '' : 's'}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppTheme.brandPrimary,
-                        fontWeight: FontWeight.bold,
+                      delegate: SliverChildBuilderDelegate(
+                        (ctx, i) => _buildGridCard(devices[i]),
+                        childCount: devices.length,
+                        addAutomaticKeepAlives: false,
+                      ),
+                    )
+                    : SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (ctx, i) => _buildListCard(devices[i]),
+                        childCount: devices.length,
+                        addAutomaticKeepAlives: false,
                       ),
                     ),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      ],
+    );
+  }
+
+  // Stays at the top of the screen while its room scrolls past, so on a long
+  // list you always see which room you are in.
+  Widget _buildGroupHeader(
+    String location,
+    int total,
+    int shown,
+    bool isExpanded,
+    bool defaultExpanded,
+  ) {
+    final count =
+        shown == total
+            ? '$total display${total == 1 ? '' : 's'}'
+            : '$shown of $total';
+    return ColoredBox(
+      color: AppTheme.backgroundLight,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppTheme.highlightGrey,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.brandBorder),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap:
+              () => setState(() => _expandedLocations[location] = !isExpanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    location,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const Spacer(),
-                  Icon(
-                    isExpanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    color: AppTheme.brandTextMuted,
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
                   ),
-                ],
-              ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.brandPrimarySoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    count,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.brandPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Icon(
+                  isExpanded
+                      ? Icons.keyboard_arrow_up
+                      : Icons.keyboard_arrow_down,
+                  color: AppTheme.brandTextMuted,
+                ),
+              ],
             ),
           ),
-          if (isExpanded) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child:
-                  _viewMode != ViewMode.list
-                      ? GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent:
-                              _viewMode == ViewMode.largeGrid ? 260 : 160,
-                          crossAxisSpacing: isMobile ? 12 : 16,
-                          mainAxisSpacing: isMobile ? 12 : 16,
-                          mainAxisExtent:
-                              _viewMode == ViewMode.largeGrid ? 200 : 180,
-                        ),
-                        itemCount: devices.length,
-                        itemBuilder: (ctx, i) => _buildGridCard(devices[i]),
-                      )
-                      : ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: devices.length,
-                        itemBuilder: (ctx, i) => _buildListCard(devices[i]),
-                      ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -604,10 +830,7 @@ class _OperateModuleState extends State<OperateModule> {
     if (dest.staleRoute) return null;
     final sourceId = _activeRoutes[dest.id];
     if (sourceId == null) return null;
-    return _sources.cast<Device?>().firstWhere(
-      (s) => s?.id == sourceId,
-      orElse: () => null,
-    );
+    return _sourcesById[sourceId];
   }
 
   static const String _staleRouteText =

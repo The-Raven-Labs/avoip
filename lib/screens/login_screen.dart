@@ -145,7 +145,11 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(color: AppTheme.brandTextMuted),
+              hintMaxLines: 1,
+              hintStyle: const TextStyle(
+                color: AppTheme.brandTextMuted,
+                fontSize: 15,
+              ),
               prefixIcon: Icon(icon, color: AppTheme.brandTextMuted),
               suffixIcon: suffixIcon,
               filled: true,
@@ -239,14 +243,22 @@ class _LoginScreenState extends State<LoginScreen> {
                           const Expanded(
                             child: Divider(color: AppTheme.brandBorder),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              'C O N T R O L   S Y S T E M',
-                              style: TextStyle(
-                                color: AppTheme.brandTextMuted,
-                                fontSize: 11,
-                                letterSpacing: 2.2,
+                          Flexible(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'C O N T R O L   S Y S T E M',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: AppTheme.brandTextMuted,
+                                    fontSize: 11,
+                                    letterSpacing: 2.2,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -308,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _credentialField(
                               controller: _usernameCtrl,
                               label: 'Username',
-                              hint: 'Enter username',
+                              hint: 'Your username',
                               icon: Icons.person_outline,
                               textInputAction: TextInputAction.next,
                             ),
@@ -316,7 +328,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _credentialField(
                               controller: _passwordCtrl,
                               label: 'Password',
-                              hint: 'Enter password',
+                              hint: 'Your password',
                               icon: Icons.lock_outline,
                               obscureText: _obscurePassword,
                               textInputAction: TextInputAction.done,
@@ -356,23 +368,40 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: AppTheme.brandBorderInput,
                                   ),
                                 ),
-                                const Text(
-                                  'Remember me',
-                                  style: TextStyle(
-                                    color: AppTheme.brandTextPrimary,
-                                    fontSize: 13,
+                                // Both labels shrink instead of running off the
+                                // card when the phone's text size is large.
+                                const Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'Remember me',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: AppTheme.brandTextPrimary,
+                                        fontSize: 13,
+                                      ),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 const Spacer(),
-                                TextButton(
-                                  onPressed: _showForgotPasswordHelp,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: AppTheme.brandPrimary,
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  child: const Text(
-                                    'Forgot Password?',
-                                    style: TextStyle(fontSize: 13),
+                                Flexible(
+                                  child: TextButton(
+                                    onPressed: _showForgotPasswordHelp,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppTheme.brandPrimary,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                    ),
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        'Forgot Password?',
+                                        maxLines: 1,
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],

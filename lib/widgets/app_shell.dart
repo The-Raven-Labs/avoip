@@ -356,14 +356,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
-                  Text(
-                    visibleItems[_selectedIndex]['label'],
-                    style: const TextStyle(
-                      fontSize: 17,
-                      color: AppTheme.accentWhite,
-                      fontWeight: FontWeight.bold,
+                  // Shrinks to fit rather than cutting the name ("Configurati...").
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      visibleItems[_selectedIndex]['label'],
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        color: AppTheme.accentWhite,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
