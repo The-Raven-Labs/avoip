@@ -104,7 +104,7 @@ void main() {
 
       expect(find.text('Room 1'), findsOneWidget);
       expect(find.text('Room 6'), findsOneWidget);
-      expect(find.text('20 displays'), findsNWidgets(6));
+      expect(find.text('20 screens'), findsNWidgets(6));
       expect(builtScreens(), 0);
 
       await tester.tap(find.text('Room 1'));
@@ -164,23 +164,36 @@ void main() {
       }
       await show(tester);
 
-      // The counts say how the site is doing without opening anything.
-      expect(find.text('All 100'), findsOneWidget);
-      expect(find.text('Online 90'), findsOneWidget);
-      expect(find.text('Offline 10'), findsOneWidget);
-      expect(find.text('No source 70'), findsOneWidget);
+      // The toolbar says how the site is doing without opening anything.
+      expect(find.text('90 online · 10 offline'), findsOneWidget);
 
-      await tester.tap(find.text('Offline 10'));
-      await tester.pump();
+      Future<void> choose(String label) async {
+        await tester.tap(find.byTooltip('Filter'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      // The sheet lists each choice with how many it would show.
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('100'), findsOneWidget);
+      expect(find.text('90'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
+      expect(find.text('70'), findsOneWidget);
+      await tester.tap(find.text('Offline'));
+      await tester.pumpAndSettle();
       expect(builtScreens(), 10);
       expect(find.text('10 of 100'), findsOneWidget);
 
-      await tester.tap(find.text('No source 70'));
-      await tester.pump();
+      await choose('No source');
       // Screens 0-29 show Source A; the 70 others show nothing.
       expect(find.text('70 of 100'), findsOneWidget);
-      expect(find.text('Screen 0'), findsNothing);
-      expect(find.text('Screen 30'), findsOneWidget);
+      expect(inList(find.text('Screen 0')), findsNothing);
+      expect(inList(find.text('Screen 30')), findsOneWidget);
+
+      await choose('All');
+      expect(find.text('10 of 100'), findsNothing);
     });
 
     testWidgets('search finds a screen by the source it shows', (tester) async {
@@ -208,7 +221,12 @@ void main() {
       final built = inList(find.textContaining('Cam ')).evaluate().length;
       expect(built, greaterThan(0));
       expect(built, lessThan(80));
-      expect(find.text('Not in use 149'), findsOneWidget);
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not in use'), findsOneWidget);
+      expect(find.text('149'), findsOneWidget);
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'Cam 149');
       await tester.pump();

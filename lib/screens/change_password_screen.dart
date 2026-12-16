@@ -53,18 +53,29 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   InputDecoration _decoration(String label) => InputDecoration(
     labelText: label,
-    labelStyle: const TextStyle(color: Colors.grey),
-    prefixIcon: const Icon(Icons.lock_outline, color: Colors.white54),
+    labelStyle: const TextStyle(color: AppTheme.textMuted),
+    floatingLabelStyle: const TextStyle(color: AppTheme.brandPrimary),
+    filled: true,
+    fillColor: AppTheme.highlightGrey,
+    prefixIcon: const Icon(Icons.lock_outline, color: AppTheme.textMuted),
     suffixIcon: IconButton(
       icon: Icon(
         _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-        color: Colors.white54,
+        color: AppTheme.textMuted,
       ),
       tooltip: _obscure ? 'Show password' : 'Hide password',
       onPressed: () => setState(() => _obscure = !_obscure),
     ),
-    border: InputBorder.none,
+    border: _border(AppTheme.brandBorderInput),
+    enabledBorder: _border(AppTheme.brandBorderInput),
+    focusedBorder: _border(AppTheme.brandPrimary, 2),
   );
+
+  OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +92,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 children: [
                   const Icon(
                     Icons.password_rounded,
-                    color: Colors.white70,
+                    color: AppTheme.brandPrimary,
                     size: 48,
                   ),
                   const SizedBox(height: 20),
@@ -98,15 +109,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         : 'Your password was set by an admin. Choose your own '
                             'before continuing.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, height: 1.4),
+                    style: const TextStyle(
+                      color: AppTheme.brandTextSecondary,
+                      height: 1.4,
+                    ),
                   ),
                   const SizedBox(height: 28),
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.5),
+                      color: AppTheme.brandCard,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white10),
+                      border: Border.all(color: AppTheme.brandBorder),
                     ),
                     child: Column(
                       children: [
@@ -114,14 +128,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           controller: _newCtrl,
                           obscureText: _obscure,
                           autofocus: true,
-                          style: const TextStyle(color: Colors.white),
+                          style: const TextStyle(color: AppTheme.textMain),
                           decoration: _decoration('New password'),
                         ),
-                        const Divider(color: Colors.white10),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: _confirmCtrl,
                           obscureText: _obscure,
-                          style: const TextStyle(color: Colors.white),
+                          style: const TextStyle(color: AppTheme.textMain),
                           decoration: _decoration('Confirm password'),
                           onSubmitted: (_) => _save(),
                         ),
@@ -130,7 +144,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           'At least ${UserAccount.minPasswordLength} characters, '
                           'not "${UserAccount.defaultPassword}" or your username.',
                           style: const TextStyle(
-                            color: Colors.grey,
+                            color: AppTheme.textMuted,
                             fontSize: 12,
                           ),
                         ),
@@ -138,7 +152,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           const SizedBox(height: 12),
                           Text(
                             _error!,
-                            style: const TextStyle(color: Colors.redAccent),
+                            style: const TextStyle(color: AppTheme.brandError),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -148,8 +162,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           child: ElevatedButton(
                             onPressed: _saving ? null : _save,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.accentWhite,
-                              foregroundColor: Colors.black,
+                              backgroundColor: AppTheme.brandPrimary,
+                              foregroundColor: AppTheme.onAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -161,7 +175,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                       height: 22,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Colors.black,
+                                        color: AppTheme.onAccent,
                                       ),
                                     )
                                     : const Text(

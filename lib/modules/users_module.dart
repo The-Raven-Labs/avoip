@@ -2,6 +2,24 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../logic/app_state.dart';
 
+OutlineInputBorder _fieldBorder(Color color, [double width = 1]) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: color, width: width),
+    );
+
+InputDecoration _fieldDecoration(String label) => InputDecoration(
+  labelText: label,
+  labelStyle: const TextStyle(color: AppTheme.textMuted),
+  floatingLabelStyle: const TextStyle(color: AppTheme.brandPrimary),
+  filled: true,
+  fillColor: AppTheme.highlightGrey,
+  border: _fieldBorder(AppTheme.brandBorderInput),
+  enabledBorder: _fieldBorder(AppTheme.brandBorderInput),
+  disabledBorder: _fieldBorder(AppTheme.brandBorder),
+  focusedBorder: _fieldBorder(AppTheme.brandPrimary, 2),
+);
+
 class UsersModule extends StatefulWidget {
   const UsersModule({super.key});
 
@@ -24,8 +42,11 @@ class _UsersModuleState extends State<UsersModule> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.redAccent : null,
+        content: Text(
+          message,
+          style: const TextStyle(color: AppTheme.onAccent),
+        ),
+        backgroundColor: error ? AppTheme.brandError : AppTheme.successText,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -51,7 +72,7 @@ class _UsersModuleState extends State<UsersModule> {
                   backgroundColor: AppTheme.backgroundLight,
                   title: Text(
                     isEdit ? 'Edit User' : 'New User',
-                    style: const TextStyle(color: AppTheme.accentWhite),
+                    style: const TextStyle(color: AppTheme.textMain),
                   ),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -59,35 +80,34 @@ class _UsersModuleState extends State<UsersModule> {
                     children: [
                       TextField(
                         controller: usernameCtrl,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: 'Username',
-                          labelStyle: TextStyle(color: Colors.grey),
-                        ),
+                        style: const TextStyle(color: AppTheme.textMain),
+                        decoration: _fieldDecoration('Username'),
                       ),
+                      const SizedBox(height: 12),
                       TextField(
                         controller: passwordCtrl,
                         obscureText: true,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          labelText:
-                              isEdit
-                                  ? 'New temporary password (optional)'
-                                  : 'Temporary password',
-                          labelStyle: const TextStyle(color: Colors.grey),
+                        style: const TextStyle(color: AppTheme.textMain),
+                        decoration: _fieldDecoration(
+                          isEdit
+                              ? 'New temporary password (optional)'
+                              : 'Temporary password',
                         ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
                         'They will be asked to choose their own password at '
                         'their next login.',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                        style: TextStyle(
+                          color: AppTheme.textMuted,
+                          fontSize: 12,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<String>(
                         initialValue: selectedRole,
                         dropdownColor: AppTheme.backgroundLight,
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: AppTheme.textMain),
                         items:
                             ['Admin', 'User']
                                 .map(
@@ -108,16 +128,13 @@ class _UsersModuleState extends State<UsersModule> {
                                     );
                                   }
                                 },
-                        decoration: const InputDecoration(
-                          labelText: 'Access Role',
-                          labelStyle: TextStyle(color: Colors.grey),
-                        ),
+                        decoration: _fieldDecoration('Access Role'),
                       ),
                       if (error != null) ...[
                         const SizedBox(height: 12),
                         Text(
                           error!,
-                          style: const TextStyle(color: Colors.redAccent),
+                          style: const TextStyle(color: AppTheme.brandError),
                         ),
                       ],
                     ],
@@ -131,20 +148,20 @@ class _UsersModuleState extends State<UsersModule> {
                         },
                         child: const Text(
                           'Delete User',
-                          style: TextStyle(color: Colors.redAccent),
+                          style: TextStyle(color: AppTheme.brandError),
                         ),
                       ),
                     TextButton(
                       onPressed: () => Navigator.pop(ctx),
                       child: const Text(
                         'Cancel',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: AppTheme.textMuted),
                       ),
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accentWhite,
-                        foregroundColor: Colors.black,
+                        backgroundColor: AppTheme.brandPrimary,
+                        foregroundColor: AppTheme.onAccent,
                       ),
                       onPressed:
                           saving
@@ -193,7 +210,7 @@ class _UsersModuleState extends State<UsersModule> {
             backgroundColor: AppTheme.backgroundLight,
             title: const Text(
               'Delete user?',
-              style: TextStyle(color: AppTheme.accentWhite),
+              style: TextStyle(color: AppTheme.textMain),
             ),
             content: Text(
               '${user.username} will no longer be able to sign in. '
@@ -205,14 +222,14 @@ class _UsersModuleState extends State<UsersModule> {
                 onPressed: () => Navigator.pop(ctx, false),
                 child: const Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: AppTheme.textMuted),
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text(
                   'Delete',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: AppTheme.brandError),
                 ),
               ),
             ],
@@ -243,9 +260,7 @@ class _UsersModuleState extends State<UsersModule> {
                     decoration: BoxDecoration(
                       color: AppTheme.backgroundLight,
                       border: Border(
-                        bottom: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.05),
-                        ),
+                        bottom: BorderSide(color: AppTheme.brandBorder),
                       ),
                     ),
                     child: Column(
@@ -263,7 +278,7 @@ class _UsersModuleState extends State<UsersModule> {
                                       style: TextStyle(
                                         fontSize: 28,
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.white,
+                                        color: AppTheme.textMain,
                                       ),
                                     ),
                                     const SizedBox(height: 12),
@@ -271,8 +286,9 @@ class _UsersModuleState extends State<UsersModule> {
                                       width: double.infinity,
                                       child: ElevatedButton.icon(
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: AppTheme.accentWhite,
-                                          foregroundColor: Colors.black,
+                                          backgroundColor:
+                                              AppTheme.brandPrimary,
+                                          foregroundColor: AppTheme.onAccent,
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 20,
                                             vertical: 12,
@@ -297,18 +313,21 @@ class _UsersModuleState extends State<UsersModule> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text(
-                                      'User Management',
-                                      style: TextStyle(
-                                        fontSize: 28,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
+                                    const Flexible(
+                                      child: Text(
+                                        'User Management',
+                                        style: TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppTheme.textMain,
+                                        ),
                                       ),
                                     ),
+                                    const SizedBox(width: 16),
                                     ElevatedButton.icon(
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppTheme.accentWhite,
-                                        foregroundColor: Colors.black,
+                                        backgroundColor: AppTheme.brandPrimary,
+                                        foregroundColor: AppTheme.onAccent,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 20,
                                           vertical: 12,
@@ -334,18 +353,23 @@ class _UsersModuleState extends State<UsersModule> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           decoration: BoxDecoration(
-                            color: Colors.black45,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.white10),
+                            color: AppTheme.highlightGrey,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppTheme.brandBorderInput,
+                            ),
                           ),
                           child: TextField(
                             onChanged:
                                 (val) => setState(() => _searchQuery = val),
-                            style: const TextStyle(color: Colors.white),
+                            style: const TextStyle(color: AppTheme.textMain),
                             decoration: const InputDecoration(
-                              icon: Icon(Icons.search, color: Colors.white54),
+                              icon: Icon(
+                                Icons.search,
+                                color: AppTheme.textMuted,
+                              ),
                               hintText: 'Search by username or role...',
-                              hintStyle: TextStyle(color: Colors.white30),
+                              hintStyle: TextStyle(color: AppTheme.textMuted),
                               border: InputBorder.none,
                             ),
                           ),
@@ -367,9 +391,7 @@ class _UsersModuleState extends State<UsersModule> {
                           decoration: BoxDecoration(
                             color: AppTheme.backgroundLight,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.05),
-                            ),
+                            border: Border.all(color: AppTheme.brandBorder),
                           ),
                           child: ListTile(
                             contentPadding: const EdgeInsets.symmetric(
@@ -379,11 +401,9 @@ class _UsersModuleState extends State<UsersModule> {
                             leading: CircleAvatar(
                               backgroundColor:
                                   isAdmin
-                                      ? Colors.purpleAccent.withValues(
-                                        alpha: 0.2,
-                                      )
-                                      : Colors.blueAccent.withValues(
-                                        alpha: 0.2,
+                                      ? AppTheme.brandPrimaryLight
+                                      : AppTheme.brandInfo.withValues(
+                                        alpha: 0.12,
                                       ),
                               child: Icon(
                                 isAdmin
@@ -391,8 +411,8 @@ class _UsersModuleState extends State<UsersModule> {
                                     : Icons.person,
                                 color:
                                     isAdmin
-                                        ? Colors.purpleAccent
-                                        : Colors.blueAccent,
+                                        ? AppTheme.typeSource
+                                        : AppTheme.typeDisplay,
                               ),
                             ),
                             title: Text(
@@ -400,7 +420,7 @@ class _UsersModuleState extends State<UsersModule> {
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
-                                color: Colors.white,
+                                color: AppTheme.textMain,
                               ),
                             ),
                             subtitle: Wrap(
@@ -411,7 +431,7 @@ class _UsersModuleState extends State<UsersModule> {
                                 Icon(
                                   Icons.badge_outlined,
                                   size: 14,
-                                  color: Colors.white54,
+                                  color: AppTheme.textMuted,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -419,8 +439,8 @@ class _UsersModuleState extends State<UsersModule> {
                                   style: TextStyle(
                                     color:
                                         isAdmin
-                                            ? Colors.purpleAccent
-                                            : Colors.blueAccent,
+                                            ? AppTheme.typeSource
+                                            : AppTheme.typeDisplay,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -428,7 +448,7 @@ class _UsersModuleState extends State<UsersModule> {
                                   const Text(
                                     '· New password needed',
                                     style: TextStyle(
-                                      color: Colors.orangeAccent,
+                                      color: AppTheme.warningText,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -439,16 +459,14 @@ class _UsersModuleState extends State<UsersModule> {
                               icon: const Icon(
                                 Icons.edit_outlined,
                                 size: 18,
-                                color: Colors.white70,
+                                color: AppTheme.textMuted,
                               ),
                               label: const Text(
                                 'Edit',
-                                style: TextStyle(color: Colors.white70),
+                                style: TextStyle(color: AppTheme.textMain),
                               ),
                               style: TextButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(
-                                  alpha: 0.05,
-                                ),
+                                backgroundColor: AppTheme.highlightGrey,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),

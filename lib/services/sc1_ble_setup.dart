@@ -57,6 +57,7 @@ class Sc1BleSetup {
     final platform = result.device.platformName;
     return platform.isNotEmpty ? platform : 'Authentic SC-1';
   }
+
   Stream<Sc1WifiStatus> get statuses => statusEvents.stream;
 
   Future<void> scan({Duration timeout = const Duration(seconds: 15)}) async {

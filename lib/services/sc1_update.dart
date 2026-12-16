@@ -128,7 +128,9 @@ class Sc1UpdatePackage {
     try {
       manifest = jsonDecode(utf8.decode(manifestFile.content));
     } catch (_) {
-      throw const Sc1UpdateFormatException('The package manifest is unreadable.');
+      throw const Sc1UpdateFormatException(
+        'The package manifest is unreadable.',
+      );
     }
     if (manifest is! Map ||
         manifest['format'] != 1 ||
@@ -144,7 +146,9 @@ class Sc1UpdatePackage {
         minVersion == null ||
         files is! Map ||
         !files.containsKey('controller.tar.gz')) {
-      throw const Sc1UpdateFormatException('The package manifest is incomplete.');
+      throw const Sc1UpdateFormatException(
+        'The package manifest is incomplete.',
+      );
     }
     return Sc1UpdatePackage._(
       bytes,
@@ -330,10 +334,9 @@ class Sc1UpdateStatus {
         detail: json['detail'] as String?,
       );
 
-  factory Sc1UpdateStatus.decode(List<int> value) =>
-      Sc1UpdateStatus.fromJson(
-        Map<String, dynamic>.from(jsonDecode(utf8.decode(value)) as Map),
-      );
+  factory Sc1UpdateStatus.decode(List<int> value) => Sc1UpdateStatus.fromJson(
+    Map<String, dynamic>.from(jsonDecode(utf8.decode(value)) as Map),
+  );
 
   double? get fraction => size > 0 ? (received / size).clamp(0.0, 1.0) : null;
 }
@@ -345,7 +348,12 @@ class Sc1UpdateOutcome {
   final Sc1Version? version; // what the SC-1 runs now, when it said
   final String? errorCode;
   final String? detail;
-  const Sc1UpdateOutcome(this.result, {this.version, this.errorCode, this.detail});
+  const Sc1UpdateOutcome(
+    this.result, {
+    this.version,
+    this.errorCode,
+    this.detail,
+  });
 
   const Sc1UpdateOutcome.failed(String code)
     : this(Sc1UpdateResult.failed, errorCode: code);
@@ -396,8 +404,7 @@ class Sc1UpdateText {
   static String forError(String? code) => switch (code) {
     'bad_signature' =>
       'The SC-1 refused this file: it was not signed by Authentic AV.',
-    'version_not_newer' =>
-      'The SC-1 already runs this version or a newer one.',
+    'version_not_newer' => 'The SC-1 already runs this version or a newer one.',
     'too_old' =>
       'This SC-1 needs an earlier update first. Update it step by step.',
     'hash_mismatch' ||
@@ -405,16 +412,14 @@ class Sc1UpdateText {
     'corrupt' ||
     'not_zip' ||
     'file_missing' ||
-    'file_unlisted' =>
-      'The update file was damaged on the way. Try again.',
-    'too_large' || 'too_many_files' =>
-      'This update is too large for the SC-1.',
-    'unsupported_format' || 'wrong_product' || 'bad_manifest' =>
-      'This file is not an update for the SC-1 software.',
+    'file_unlisted' => 'The update file was damaged on the way. Try again.',
+    'too_large' || 'too_many_files' => 'This update is too large for the SC-1.',
+    'unsupported_format' ||
+    'wrong_product' ||
+    'bad_manifest' => 'This file is not an update for the SC-1 software.',
     'busy' => 'The SC-1 is already busy with an update.',
     'no_space' => 'The SC-1 does not have enough free space.',
-    'health_check_failed' =>
-      'The new version did not start correctly.',
+    'health_check_failed' => 'The new version did not start correctly.',
     'new_code_rejected' =>
       'The new version does not work with this SC-1\'s settings, so it was not installed.',
     'packages_failed' =>

@@ -8,6 +8,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../config/api_config.dart';
 import '../services/controller_discovery.dart';
+import '../theme/app_theme.dart';
 import '../services/network_binding.dart';
 import '../services/sc1_ble_setup.dart';
 import '../widgets/app_shell.dart';
@@ -190,8 +191,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                   enableSuggestions: false,
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(labelText: 'Setup code'),
-                  onSubmitted:
-                      (value) => Navigator.pop(dialogContext, value),
+                  onSubmitted: (value) => Navigator.pop(dialogContext, value),
                 ),
               ],
             ),
@@ -201,8 +201,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed:
-                    () => Navigator.pop(dialogContext, controller.text),
+                onPressed: () => Navigator.pop(dialogContext, controller.text),
                 child: const Text('Verify'),
               ),
             ],
@@ -251,7 +250,8 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
       0x80 =>
         'The setup details were not accepted. Check the network name and try again.',
       0x0D => 'The network name or password is too long.',
-      _ => "Couldn't connect the SC-1 to that Wi-Fi. Try again, or reconnect to the SC-1 over Bluetooth.",
+      _ =>
+        "Couldn't connect the SC-1 to that Wi-Fi. Try again, or reconnect to the SC-1 over Bluetooth.",
     };
   }
 
@@ -667,7 +667,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                   if (_busy) const LinearProgressIndicator(),
                   const Text(
                     'Tap one network to select it. No network is selected automatically.',
-                    style: TextStyle(color: Colors.white70),
+                    style: TextStyle(color: AppTheme.textMuted),
                   ),
                   const SizedBox(height: 8),
                   for (final network in _networks)
@@ -675,7 +675,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                       color:
                           _selectedNetwork?.ssid == network.ssid &&
                                   !_otherNetwork
-                              ? const Color(0xFF26384B)
+                              ? AppTheme.brandPrimarySoft
                               : null,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -683,7 +683,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                           color:
                               _selectedNetwork?.ssid == network.ssid &&
                                       !_otherNetwork
-                                  ? Colors.lightBlueAccent
+                                  ? AppTheme.brandPrimary
                                   : Colors.transparent,
                           width: 2,
                         ),
@@ -705,13 +705,13 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                           children: [
                             Icon(
                               _signalIcon(network.signal),
-                              color: Colors.white70,
+                              color: AppTheme.textMuted,
                             ),
                             if (_selectedNetwork?.ssid == network.ssid &&
                                 !_otherNetwork)
                               const Icon(
                                 Icons.check_circle,
-                                color: Colors.lightBlueAccent,
+                                color: AppTheme.brandPrimary,
                               ),
                           ],
                         ),
@@ -734,7 +734,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                     TextField(
                       controller: _ssid,
                       maxLength: 32,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: AppTheme.textMain),
                       decoration: const InputDecoration(
                         labelText: 'Network name (SSID)',
                       ),
@@ -744,7 +744,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                       controller: _password,
                       maxLength: 64,
                       obscureText: !_showPassword,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: AppTheme.textMain),
                       decoration: InputDecoration(
                         labelText: 'Wi-Fi password',
                         suffixIcon: IconButton(
@@ -790,7 +790,7 @@ class _Sc1BleSetupScreenState extends State<Sc1BleSetupScreen>
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
                       _error!,
-                      style: const TextStyle(color: Colors.redAccent),
+                      style: const TextStyle(color: AppTheme.brandError),
                     ),
                   ),
               ],

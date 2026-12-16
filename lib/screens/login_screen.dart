@@ -39,7 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Invalid username or password.'),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: AppTheme.brandError,
         ),
       );
       return;
@@ -425,7 +425,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
                                     disabledBackgroundColor: Colors.transparent,
-                                    foregroundColor: Colors.white,
+                                    foregroundColor: AppTheme.onAccent,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
@@ -436,7 +436,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             width: 22,
                                             height: 22,
                                             child: CircularProgressIndicator(
-                                              color: Colors.white,
+                                              color: AppTheme.onAccent,
                                               strokeWidth: 2,
                                             ),
                                           )

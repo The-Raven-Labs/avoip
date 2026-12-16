@@ -251,8 +251,9 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
             // 502 scan_failed: the SC-1 couldn't find any box.
             '${scanError.startsWith('scan_failed') ? 'The SC-1 found no devices on its network' : 'Network scan failed ($scanError)'}. '
             'Showing the devices it already knows.',
+            style: const TextStyle(color: AppTheme.onAccent),
           ),
-          backgroundColor: Colors.orangeAccent,
+          backgroundColor: AppTheme.warningText,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -280,8 +281,9 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
           (ctx) => Container(
             padding: const EdgeInsets.all(24),
             decoration: const BoxDecoration(
-              color: Color(0xFF1A1A1A),
+              color: AppTheme.brandCard,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: AppTheme.brandBorder)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -290,7 +292,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: AppTheme.brandBorder,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -301,8 +303,8 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                   decoration: BoxDecoration(
                     color:
                         found.isEmpty
-                            ? Colors.orange.withValues(alpha: 0.1)
-                            : Colors.greenAccent.withValues(alpha: 0.1),
+                            ? AppTheme.brandWarningBackground
+                            : AppTheme.brandSuccessBackground,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -311,8 +313,8 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                         : Icons.radar_rounded,
                     color:
                         found.isEmpty
-                            ? Colors.orangeAccent
-                            : Colors.greenAccent,
+                            ? AppTheme.brandWarning
+                            : AppTheme.brandSuccess,
                     size: 32,
                   ),
                 ),
@@ -322,7 +324,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: AppTheme.textMain,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -330,22 +332,22 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                   Text(
                     noDevicesHint,
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+                    style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
                   )
                 else ...[
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _resultChip('${found.length} Total', Colors.blue),
+                      _resultChip('${found.length} Total', AppTheme.brandInfo),
                       const SizedBox(width: 8),
                       _resultChip(
                         '${newDevices.length} New',
-                        Colors.greenAccent,
+                        AppTheme.successText,
                       ),
                       const SizedBox(width: 8),
                       _resultChip(
                         '${found.length - newDevices.length} Adopted',
-                        Colors.purple,
+                        AppTheme.brandPrimary,
                       ),
                     ],
                   ),
@@ -356,7 +358,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                       child: Text(
                         'New Devices Found',
                         style: TextStyle(
-                          color: Colors.grey.shade400,
+                          color: AppTheme.textMuted,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
@@ -377,22 +379,27 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                                   size: 16,
                                   color:
                                       d.type == DeviceType.tx
-                                          ? Colors.purpleAccent
-                                          : Colors.blueAccent,
+                                          ? AppTheme.typeSource
+                                          : AppTheme.typeDisplay,
                                 ),
                                 const SizedBox(width: 10),
-                                Text(
-                                  d.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
+                                Flexible(
+                                  child: Text(
+                                    d.name,
+                                    softWrap: true,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppTheme.textMain,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
-                                const Spacer(),
+                                const SizedBox(width: 8),
                                 Text(
                                   d.ip,
                                   style: TextStyle(
-                                    color: Colors.grey.shade500,
+                                    color: AppTheme.textMuted,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -404,7 +411,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                       Text(
                         '+${newDevices.length - 3} more',
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: AppTheme.textMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -416,8 +423,8 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(ctx),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.greenAccent,
-                      foregroundColor: Colors.black,
+                      backgroundColor: AppTheme.brandPrimary,
+                      foregroundColor: AppTheme.onAccent,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -498,8 +505,9 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
       SnackBar(
         content: Text(
           '${pending.length} device${pending.length == 1 ? '' : 's'} adopted',
+          style: const TextStyle(color: AppTheme.onAccent),
         ),
-        backgroundColor: Colors.greenAccent,
+        backgroundColor: AppTheme.successText,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -529,8 +537,11 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${dev.name} Adopted! Opening Hardware Config...'),
-        backgroundColor: Colors.greenAccent,
+        content: Text(
+          '${dev.name} Adopted! Opening Hardware Config...',
+          style: const TextStyle(color: AppTheme.onAccent),
+        ),
+        backgroundColor: AppTheme.successText,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -780,7 +791,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                             style: TextStyle(
                               color:
                                   selected
-                                      ? Colors.white
+                                      ? AppTheme.onAccent
                                       : AppTheme.brandTextSecondary,
                               fontSize: 12,
                               fontWeight:
@@ -893,7 +904,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
   // Says when the list may be out of date, and why.
   Widget _buildListNote() {
     final error = _controllerError;
-    final color = error != null ? Colors.orangeAccent : Colors.grey;
+    final color = error != null ? AppTheme.warningText : AppTheme.textMuted;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
@@ -954,16 +965,20 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                 height: 14,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Colors.white,
+                  color: AppTheme.onAccent,
                 ),
               )
             else
-              const Icon(Icons.radar_rounded, size: 16, color: Colors.white),
+              const Icon(
+                Icons.radar_rounded,
+                size: 16,
+                color: AppTheme.onAccent,
+              ),
             const SizedBox(width: 8),
             Text(
               _isScanning ? 'Scanning...' : 'Start Scan',
               style: TextStyle(
-                color: Colors.white,
+                color: AppTheme.onAccent,
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
               ),
@@ -1005,7 +1020,8 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
             Text(
               label,
               style: TextStyle(fontSize: 11, color: AppTheme.brandTextMuted),
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
+              textAlign: TextAlign.center,
             ),
           ],
         ),
@@ -1042,7 +1058,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
         color:
             isOffline
                 ? Color.alphaBlend(
-                  Colors.redAccent.withValues(alpha: 0.08),
+                  AppTheme.brandErrorBackground,
                   AppTheme.brandCard,
                 )
                 : AppTheme.brandCard,
@@ -1050,7 +1066,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
         border: Border.all(
           color:
               isOffline
-                  ? Colors.redAccent
+                  ? AppTheme.brandError
                   : isAdopted
                   ? AppTheme.brandSuccess.withValues(alpha: 0.5)
                   : AppTheme.brandBorder,
@@ -1127,7 +1143,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                             const Icon(
                               Icons.check_circle_rounded,
                               size: 14,
-                              color: Colors.greenAccent,
+                              color: AppTheme.brandSuccess,
                             ),
                           ],
                         ],
@@ -1150,20 +1166,18 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.orangeAccent.withValues(
-                                  alpha: 0.1,
-                                ),
+                                color: AppTheme.brandWarningBackground,
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(
-                                  color: Colors.orangeAccent.withValues(
-                                    alpha: 0.2,
+                                  color: AppTheme.brandWarning.withValues(
+                                    alpha: 0.4,
                                   ),
                                 ),
                               ),
                               child: const Text(
                                 'AUTO-IP DISCOVERED',
                                 style: TextStyle(
-                                  color: Colors.orangeAccent,
+                                  color: AppTheme.warningText,
                                   fontSize: 8,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -1214,7 +1228,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                                 ? AppTheme.brandTextMuted
                                 : dev.signal > 0
                                 ? AppTheme.brandSuccess
-                                : Colors.redAccent,
+                                : AppTheme.brandError,
                       ),
                       const SizedBox(width: 6),
                       Flexible(
@@ -1230,7 +1244,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                                     ? AppTheme.brandTextMuted
                                     : dev.signal > 0
                                     ? AppTheme.brandSuccess
-                                    : Colors.redAccent,
+                                    : AppTheme.brandError,
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1248,13 +1262,13 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             decoration: BoxDecoration(
                               color: (isOffline
-                                      ? Colors.redAccent
+                                      ? AppTheme.brandError
                                       : AppTheme.brandSuccess)
                                   .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: (isOffline
-                                        ? Colors.redAccent
+                                        ? AppTheme.brandError
                                         : AppTheme.brandSuccess)
                                     .withValues(alpha: 0.4),
                               ),
@@ -1265,8 +1279,8 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                               style: TextStyle(
                                 color:
                                     isOffline
-                                        ? Colors.redAccent
-                                        : AppTheme.brandSuccess,
+                                        ? AppTheme.brandError
+                                        : AppTheme.successText,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1277,7 +1291,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                                 isAdopting ? null : () => _adoptDevice(dev),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.brandPrimary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: AppTheme.onAccent,
                               disabledBackgroundColor: AppTheme.brandBorder,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -1294,7 +1308,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                                       height: 14,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: Colors.white,
+                                        color: AppTheme.onAccent,
                                       ),
                                     )
                                     : const Text(
@@ -1324,7 +1338,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
     child: Text(
       'Ch $channel',
       style: const TextStyle(
-        color: AppTheme.brandWarning,
+        color: AppTheme.warningText,
         fontSize: 10,
         fontWeight: FontWeight.bold,
       ),
@@ -1349,7 +1363,7 @@ class _RadarPainter extends CustomPainter {
         center,
         maxR * i / 3,
         Paint()
-          ..color = Colors.greenAccent.withValues(alpha: 0.08)
+          ..color = AppTheme.brandPrimary.withValues(alpha: 0.15)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1,
       );
@@ -1361,7 +1375,7 @@ class _RadarPainter extends CustomPainter {
           ..shader = SweepGradient(
             colors: [
               Colors.transparent,
-              Colors.greenAccent.withValues(alpha: 0.4),
+              AppTheme.brandPrimary.withValues(alpha: 0.4),
             ],
             startAngle: -pi / 2,
             endAngle: -pi / 2 + 2 * pi * progress,
@@ -1377,7 +1391,7 @@ class _RadarPainter extends CustomPainter {
     );
 
     // Center dot
-    canvas.drawCircle(center, 4, Paint()..color = Colors.greenAccent);
+    canvas.drawCircle(center, 4, Paint()..color = AppTheme.brandPrimary);
 
     // Pulsing dot at edge of sweep
     final angle = -pi / 2 + 2 * pi * progress;
@@ -1388,7 +1402,7 @@ class _RadarPainter extends CustomPainter {
     canvas.drawCircle(
       dotPos,
       4,
-      Paint()..color = Colors.greenAccent.withValues(alpha: 0.8),
+      Paint()..color = AppTheme.brandPrimary.withValues(alpha: 0.8),
     );
   }
 

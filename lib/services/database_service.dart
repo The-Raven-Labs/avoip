@@ -143,11 +143,10 @@ class DatabaseService {
     batch.delete('discovered_devices');
 
     for (final d in devices) {
-      batch.insert(
-        'discovered_devices',
-        {...d, 'last_seen': now},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert('discovered_devices', {
+        ...d,
+        'last_seen': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
   }
@@ -161,18 +160,14 @@ class DatabaseService {
 
   Future<void> saveAdoptedDevice(Device device) async {
     final db = await database;
-    await db.insert(
-      'adopted_devices',
-      {
-        'id': device.id,
-        'name': device.name,
-        'ip': device.ip,
-        'type': device.type.name,
-        'status': device.status.name,
-        'location': device.location,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('adopted_devices', {
+      'id': device.id,
+      'name': device.name,
+      'ip': device.ip,
+      'type': device.type.name,
+      'status': device.status.name,
+      'location': device.location,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> deleteAdoptedDevice(String deviceId) async {
@@ -183,14 +178,24 @@ class DatabaseService {
   Future<List<Device>> loadAdoptedDevices() async {
     final db = await database;
     final rows = await db.query('adopted_devices');
-    return rows.map((row) => Device(
-      id: row['id'] as String,
-      name: row['name'] as String,
-      ip: row['ip'] as String,
-      type: DeviceType.values.firstWhere((e) => e.name == row['type'], orElse: () => DeviceType.rx),
-      status: DeviceStatus.values.firstWhere((e) => e.name == row['status'], orElse: () => DeviceStatus.online),
-      location: row['location'] as String? ?? 'Unassigned',
-    )).toList();
+    return rows
+        .map(
+          (row) => Device(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            ip: row['ip'] as String,
+            type: DeviceType.values.firstWhere(
+              (e) => e.name == row['type'],
+              orElse: () => DeviceType.rx,
+            ),
+            status: DeviceStatus.values.firstWhere(
+              (e) => e.name == row['status'],
+              orElse: () => DeviceStatus.online,
+            ),
+            location: row['location'] as String? ?? 'Unassigned',
+          ),
+        )
+        .toList();
   }
 
   // ── Active Routes ─────────────────────────────────────────────────────────
@@ -211,18 +216,20 @@ class DatabaseService {
   Future<Map<String, String?>> loadActiveRoutes() async {
     final db = await database;
     final rows = await db.query('active_routes');
-    return {for (final r in rows) r['destination_id'] as String: r['source_id'] as String?};
+    return {
+      for (final r in rows)
+        r['destination_id'] as String: r['source_id'] as String?,
+    };
   }
 
   // ── Settings ──────────────────────────────────────────────────────────────
 
   Future<void> saveSetting(String key, String value) async {
     final db = await database;
-    await db.insert(
-      'settings',
-      {'key': key, 'value': value},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('settings', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> deleteSetting(String key) async {

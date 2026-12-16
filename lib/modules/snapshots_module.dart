@@ -65,9 +65,11 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor:
-            error ? Colors.orangeAccent : Colors.greenAccent.shade400,
+        content: Text(
+          message,
+          style: const TextStyle(color: AppTheme.onAccent),
+        ),
+        backgroundColor: error ? AppTheme.brandError : AppTheme.successText,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -110,7 +112,7 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                 backgroundColor: AppTheme.backgroundLight,
                 title: const Text(
                   'Save Snapshot',
-                  style: TextStyle(color: AppTheme.accentWhite),
+                  style: TextStyle(color: AppTheme.textMain),
                 ),
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -124,18 +126,20 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: titleCtrl,
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: AppTheme.textMain),
                       autofocus: true,
                       decoration: InputDecoration(
                         labelText: 'Snapshot name',
-                        labelStyle: const TextStyle(color: Colors.grey),
+                        labelStyle: const TextStyle(color: AppTheme.textMuted),
                         errorText: error,
                         errorMaxLines: 3,
                         enabledBorder: const UnderlineInputBorder(
-                          borderSide: BorderSide(color: Colors.grey),
+                          borderSide: BorderSide(
+                            color: AppTheme.brandBorderInput,
+                          ),
                         ),
                         focusedBorder: const UnderlineInputBorder(
-                          borderSide: BorderSide(color: AppTheme.accentWhite),
+                          borderSide: BorderSide(color: AppTheme.brandPrimary),
                         ),
                       ),
                     ),
@@ -152,16 +156,16 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                       title: const Text(
                         'All screens',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppTheme.textMain,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: EdgeInsets.zero,
-                      activeColor: Colors.greenAccent,
-                      checkColor: Colors.black,
+                      activeColor: AppTheme.brandPrimary,
+                      checkColor: AppTheme.onAccent,
                     ),
-                    const Divider(color: Colors.white12, height: 1),
+                    const Divider(color: AppTheme.brandBorder, height: 1),
                     for (final display in displays)
                       CheckboxListTile(
                         value: selected.contains(display.id),
@@ -179,7 +183,9 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                           display.name,
                           style: TextStyle(
                             color:
-                                canSave(display) ? Colors.white : Colors.grey,
+                                canSave(display)
+                                    ? AppTheme.textMain
+                                    : AppTheme.textMuted,
                             fontSize: 14,
                           ),
                           maxLines: 2,
@@ -192,16 +198,16 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                               ? 'Not found on the controller'
                               : 'No source',
                           style: TextStyle(
-                            color: Colors.grey.shade500,
+                            color: AppTheme.textMuted,
                             fontSize: 12,
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
                         contentPadding: EdgeInsets.zero,
-                        activeColor: Colors.greenAccent,
-                        checkColor: Colors.black,
+                        activeColor: AppTheme.brandPrimary,
+                        checkColor: AppTheme.onAccent,
                       ),
                   ],
                 ),
@@ -210,13 +216,14 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                     onPressed: saving ? null : () => Navigator.pop(ctx),
                     child: const Text(
                       'Cancel',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: AppTheme.textMuted),
                     ),
                   ),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.greenAccent,
-                      foregroundColor: Colors.black,
+                      backgroundColor: AppTheme.brandPrimary,
+                      foregroundColor: AppTheme.onAccent,
+                      disabledBackgroundColor: AppTheme.brandBorder,
                     ),
                     onPressed:
                         saving
@@ -267,7 +274,7 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.black,
+                                color: AppTheme.onAccent,
                               ),
                             )
                             : const Text('Save'),
@@ -290,15 +297,15 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
             backgroundColor: AppTheme.backgroundLight,
             title: const Text(
               'Rename snapshot',
-              style: TextStyle(color: AppTheme.accentWhite),
+              style: TextStyle(color: AppTheme.textMain),
             ),
             content: TextField(
               controller: ctrl,
               autofocus: true,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: AppTheme.textMain),
               decoration: const InputDecoration(
                 labelText: 'Snapshot name',
-                labelStyle: TextStyle(color: Colors.grey),
+                labelStyle: TextStyle(color: AppTheme.textMuted),
               ),
               onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
             ),
@@ -307,7 +314,7 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: AppTheme.textMuted),
                 ),
               ),
               TextButton(
@@ -367,7 +374,7 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
             backgroundColor: AppTheme.backgroundLight,
             title: const Text(
               'Delete snapshot?',
-              style: TextStyle(color: AppTheme.accentWhite),
+              style: TextStyle(color: AppTheme.textMain),
             ),
             content: Text(
               '"${snapshot.name}" will be removed from the controller, '
@@ -379,14 +386,14 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                 onPressed: () => Navigator.pop(ctx, false),
                 child: const Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: AppTheme.textMuted),
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text(
                   'Delete',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: AppTheme.brandError),
                 ),
               ),
             ],
@@ -466,8 +473,8 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
                         icon: const Icon(Icons.add_rounded, size: 18),
                         label: const Text('New'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.greenAccent,
-                          side: const BorderSide(color: Colors.greenAccent),
+                          foregroundColor: AppTheme.brandPrimary,
+                          side: const BorderSide(color: AppTheme.brandPrimary),
                           visualDensity: VisualDensity.compact,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -501,7 +508,7 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
         child: Center(
-          child: CircularProgressIndicator(color: AppTheme.accentWhite),
+          child: CircularProgressIndicator(color: AppTheme.brandPrimary),
         ),
       );
     }
@@ -552,17 +559,17 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
       child: Center(
         child: Column(
           children: [
-            Icon(icon, size: 48, color: Colors.grey.shade700),
+            Icon(icon, size: 48, color: AppTheme.textMuted),
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
+              style: const TextStyle(color: AppTheme.textMain, fontSize: 16),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
               detail,
-              style: const TextStyle(color: Colors.grey, fontSize: 13),
+              style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             if (onRetry != null)
@@ -609,27 +616,30 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
           if (lines.isEmpty)
             const Text(
               'No screens in this snapshot.',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
           for (final line in lines.take(maxLines))
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
                 line,
-                style: TextStyle(color: Colors.grey.shade300, fontSize: 12),
-                maxLines: 1,
+                style: TextStyle(
+                  color: AppTheme.brandTextSecondary,
+                  fontSize: 12,
+                ),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           if (lines.length > maxLines)
             Text(
               '+${lines.length - maxLines} more',
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+              style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
           const SizedBox(height: 4),
           Text(
             'ID: ${snapshot.id}',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -642,8 +652,8 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
               icon: const Icon(Icons.play_arrow_rounded, size: 18),
               label: const Text('Recall'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accentWhite,
-                foregroundColor: AppTheme.backgroundLight,
+                backgroundColor: AppTheme.brandPrimary,
+                foregroundColor: AppTheme.onAccent,
                 elevation: 0,
                 shape: const StadiumBorder(),
                 textStyle: const TextStyle(
@@ -660,7 +670,7 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
 
   Widget _menu(ControllerSnapshot snapshot) {
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
+      icon: const Icon(Icons.more_vert, color: AppTheme.textMuted, size: 20),
       tooltip: 'More',
       color: AppTheme.highlightGrey,
       onSelected: (action) {
@@ -685,14 +695,18 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
             PopupMenuItem(value: 'copy', child: Text('Copy recall URL')),
             PopupMenuItem(
               value: 'delete',
-              child: Text('Delete', style: TextStyle(color: Colors.redAccent)),
+              child: Text(
+                'Delete',
+                style: TextStyle(color: AppTheme.brandError),
+              ),
             ),
           ],
     );
   }
 
   Widget _scopeChip(bool isGlobal) {
-    final color = isGlobal ? Colors.greenAccent : Colors.lightBlueAccent;
+    final color = isGlobal ? AppTheme.brandSuccess : AppTheme.brandInfo;
+    final textColor = isGlobal ? AppTheme.successText : AppTheme.brandInfo;
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -704,8 +718,8 @@ class _SnapshotsModuleState extends State<SnapshotsModule> {
       child: Text(
         isGlobal ? 'GLOBAL' : 'EXCLUSIVE',
         style: TextStyle(
-          color: color,
-          fontSize: 9,
+          color: textColor,
+          fontSize: 10,
           fontWeight: FontWeight.bold,
         ),
       ),

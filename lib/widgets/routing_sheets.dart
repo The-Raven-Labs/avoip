@@ -26,7 +26,7 @@ void _showResult(
         children: [
           Icon(
             success ? Icons.bolt_rounded : Icons.warning_amber_rounded,
-            color: Colors.black,
+            color: AppTheme.onAccent,
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -34,15 +34,14 @@ void _showResult(
             child: Text(
               message,
               style: const TextStyle(
-                color: Colors.black,
+                color: AppTheme.onAccent,
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
         ],
       ),
-      backgroundColor:
-          success ? Colors.greenAccent.shade400 : Colors.orangeAccent,
+      backgroundColor: success ? AppTheme.successText : AppTheme.brandError,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
     ),
@@ -103,9 +102,7 @@ Future<void> _routeDisplays(
       rxIp: dests.first.ip,
     );
     failedIps = result.success ? {} : {dests.first.ip};
-    targets = {
-      if (result.target != null) dests.first.ip: result.target!,
-    };
+    targets = {if (result.target != null) dests.first.ip: result.target!};
   } else {
     final result = await AVCommandService.routeBatch({
       for (final d in dests) d.ip: source.ip,
@@ -197,6 +194,18 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                 decoration: const BoxDecoration(
                   color: AppTheme.backgroundLight,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                  border: Border(
+                    top: BorderSide(color: AppTheme.brandBorder),
+                    left: BorderSide(color: AppTheme.brandBorder),
+                    right: BorderSide(color: AppTheme.brandBorder),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x1A000000),
+                      blurRadius: 24,
+                      offset: Offset(0, -4),
+                    ),
+                  ],
                 ),
                 child: Column(
                   children: [
@@ -205,7 +214,7 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: AppTheme.brandBorderInput,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -222,13 +231,13 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                                   style: const TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                    color: AppTheme.textMain,
                                   ),
                                 ),
                                 Text(
                                   'Select receivers to switch to this source',
                                   style: TextStyle(
-                                    color: Colors.grey.shade500,
+                                    color: AppTheme.textMuted,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -252,8 +261,8 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                               _stopDisplays(messenger, toStop);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.greenAccent,
-                              foregroundColor: Colors.black,
+                              backgroundColor: AppTheme.brandPrimary,
+                              foregroundColor: AppTheme.onAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -266,7 +275,7 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                         ],
                       ),
                     ),
-                    const Divider(color: Colors.white12),
+                    const Divider(color: AppTheme.brandBorder),
                     Expanded(
                       child: ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -284,7 +293,7 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                                       group.key,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.blueAccent,
+                                        color: AppTheme.brandInfo,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -304,20 +313,20 @@ Future<void> showDisplayPicker(BuildContext context, Device source) {
                                       title: Text(
                                         dest.name,
                                         style: const TextStyle(
-                                          color: Colors.white,
+                                          color: AppTheme.textMain,
                                           fontSize: 14,
                                         ),
                                       ),
                                       subtitle: Text(
                                         dest.ip,
                                         style: TextStyle(
-                                          color: Colors.grey.shade600,
+                                          color: AppTheme.textMuted,
                                           fontSize: 12,
                                         ),
                                       ),
                                       value: isSelected,
-                                      activeColor: Colors.greenAccent,
-                                      checkColor: Colors.black,
+                                      activeColor: AppTheme.brandPrimary,
+                                      checkColor: AppTheme.onAccent,
                                       onChanged:
                                           (val) => setModalState(
                                             () =>
@@ -356,6 +365,18 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
             decoration: const BoxDecoration(
               color: AppTheme.backgroundLight,
               borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+              border: Border(
+                top: BorderSide(color: AppTheme.brandBorder),
+                left: BorderSide(color: AppTheme.brandBorder),
+                right: BorderSide(color: AppTheme.brandBorder),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 24,
+                  offset: Offset(0, -4),
+                ),
+              ],
             ),
             child: Column(
               children: [
@@ -364,9 +385,9 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                     horizontal: 20,
                     vertical: 16,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     border: Border(
-                      bottom: BorderSide(color: Colors.grey.shade900),
+                      bottom: BorderSide(color: AppTheme.brandBorder),
                     ),
                   ),
                   child: Row(
@@ -380,20 +401,23 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.accentWhite,
+                              color: AppTheme.textMain,
                             ),
                           ),
                           Text(
                             'Routing to ${destination.name}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade500,
+                              color: AppTheme.textMuted,
                             ),
                           ),
                         ],
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.grey),
+                        icon: const Icon(
+                          Icons.close,
+                          color: AppTheme.textMuted,
+                        ),
                         onPressed: () => Navigator.pop(ctx),
                       ),
                     ],
@@ -431,8 +455,8 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                               border: Border.all(
                                 color:
                                     isSelected
-                                        ? Colors.greenAccent
-                                        : Colors.grey.shade800,
+                                        ? AppTheme.brandPrimary
+                                        : AppTheme.brandBorder,
                                 width: isSelected ? 2 : 1,
                               ),
                             ),
@@ -465,10 +489,12 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                                     right: 8,
                                     child: Checkbox(
                                       value: isSelected,
-                                      activeColor: Colors.greenAccent,
-                                      checkColor: Colors.black,
-                                      side: const BorderSide(
-                                        color: Colors.white54,
+                                      activeColor: AppTheme.brandPrimary,
+                                      checkColor: AppTheme.onAccent,
+                                      side: BorderSide(
+                                        color: AppTheme.onAccent.withValues(
+                                          alpha: 0.7,
+                                        ),
                                         width: 1.5,
                                       ),
                                       onChanged: (val) {
@@ -492,9 +518,9 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                                           style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.white,
+                                            color: AppTheme.onAccent,
                                           ),
-                                          maxLines: 1,
+                                          maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         const SizedBox(height: 2),
@@ -502,7 +528,9 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                                           src.location,
                                           style: TextStyle(
                                             fontSize: 10,
-                                            color: Colors.grey.shade400,
+                                            color: AppTheme.onAccent.withValues(
+                                              alpha: 0.8,
+                                            ),
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -522,9 +550,9 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.black,
+                    color: AppTheme.backgroundLight,
                     border: Border(
-                      top: BorderSide(color: Colors.grey.shade900),
+                      top: BorderSide(color: AppTheme.brandBorder),
                     ),
                   ),
                   child: SizedBox(
@@ -542,9 +570,9 @@ Future<bool> showSourcePicker(BuildContext context, Device destination) async {
                               }
                               : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.greenAccent,
-                        foregroundColor: Colors.black,
-                        disabledBackgroundColor: Colors.grey.shade800,
+                        backgroundColor: AppTheme.brandPrimary,
+                        foregroundColor: AppTheme.onAccent,
+                        disabledBackgroundColor: AppTheme.brandBorder,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),

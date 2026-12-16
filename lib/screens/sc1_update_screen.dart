@@ -128,7 +128,8 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
   @override
   void dispose() {
     unawaited(_phoneSub?.cancel());
-    _client?.cancel(); // leaving while data is going out stops it; the SC-1 keeps what it has
+    _client
+        ?.cancel(); // leaving while data is going out stops it; the SC-1 keeps what it has
     unawaited(_transport?.close());
     unawaited(_ble.dispose());
     super.dispose();
@@ -204,7 +205,9 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
       final info = Sc1UpdateInfo.fromSetupInfo(_ble.info);
       await _transport?.close();
       _transport =
-          info.supported ? await Sc1BleUpdateTransport.open(result.device) : null;
+          info.supported
+              ? await Sc1BleUpdateTransport.open(result.device)
+              : null;
       if (!mounted) return;
       setState(() {
         _info = info;
@@ -217,7 +220,9 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
         'The setup code was not accepted. Check it and try again. Five wrong codes lock setup for 5 minutes.',
       );
     } catch (_) {
-      await _backToChoose('Could not connect to this SC-1. Move closer and try again.');
+      await _backToChoose(
+        'Could not connect to this SC-1. Move closer and try again.',
+      );
     }
   }
 
@@ -330,7 +335,9 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
         'The SC-1 stopped answering. Move closer, connect again and try again.',
       );
     } catch (_) {
-      await _backToChoose('The update could not be sent. Connect again and try again.');
+      await _backToChoose(
+        'The update could not be sent. Connect again and try again.',
+      );
     }
   }
 
@@ -566,9 +573,7 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
     ],
     _Phase.choose => _choose(),
     _Phase.ready => _ready(),
-    _Phase.sending ||
-    _Phase.working ||
-    _Phase.reconnecting => _progress(),
+    _Phase.sending || _Phase.working || _Phase.reconnecting => _progress(),
     _Phase.finished => _result(),
   };
 
@@ -655,8 +660,14 @@ class _Sc1UpdateScreenState extends State<Sc1UpdateScreen> {
           advice == Sc1UpdateAdvice.newerOnUnit)
         Sc1UpdateResultCard.upToDate(reason)
       else
-        Text(reason, style: const TextStyle(color: AppTheme.textMuted, height: 1.4)),
-      TextButton(onPressed: () => _backToChoose(), child: const Text('Choose another SC-1')),
+        Text(
+          reason,
+          style: const TextStyle(color: AppTheme.textMuted, height: 1.4),
+        ),
+      TextButton(
+        onPressed: () => _backToChoose(),
+        child: const Text('Choose another SC-1'),
+      ),
     ];
   }
 

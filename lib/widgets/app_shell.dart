@@ -143,7 +143,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     messenger.showSnackBar(
       SnackBar(
         backgroundColor:
-            alert.isError ? Colors.red.shade800 : Colors.green.shade700,
+            alert.isError ? AppTheme.brandError : AppTheme.successText,
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: alert.isError ? 10 : 4),
         content: Column(
@@ -156,7 +156,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   alert.isError
                       ? Icons.warning_amber_rounded
                       : Icons.check_circle_outline,
-                  color: Colors.white,
+                  color: AppTheme.onAccent,
                   size: 20,
                 ),
                 const SizedBox(width: 10),
@@ -164,7 +164,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   child: Text(
                     alert.title,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppTheme.onAccent,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -176,7 +176,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 padding: const EdgeInsets.only(left: 30, top: 4),
                 child: Text(
                   alert.detail!,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  style: const TextStyle(color: AppTheme.onAccent, fontSize: 12),
                 ),
               ),
           ],
@@ -191,7 +191,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final connected = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder:
-            (_) => ServerSetupScreen(isAdmin: widget.isAdmin, returnToApp: true),
+            (_) =>
+                ServerSetupScreen(isAdmin: widget.isAdmin, returnToApp: true),
       ),
     );
     if (connected != true || !mounted) return;
@@ -227,12 +228,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-          color: Colors.red.shade900,
+          color: AppTheme.brandError,
           child: Row(
             children: [
               const Icon(
                 Icons.cloud_off_rounded,
-                color: Colors.white,
+                color: AppTheme.onAccent,
                 size: 22,
               ),
               const SizedBox(width: 12),
@@ -243,14 +244,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     const Text(
                       'SC-1 not responding',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppTheme.onAccent,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Text(
                       '$lastText Devices show as offline.',
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: AppTheme.onAccent,
                         fontSize: 12,
                       ),
                     ),
@@ -262,7 +263,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               if (widget.isAdmin)
                 TextButton(
                   onPressed: _openSoftwareUpdate,
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  style: TextButton.styleFrom(foregroundColor: AppTheme.onAccent),
                   child: const Text('Bluetooth update'),
                 ),
               _retrying
@@ -273,13 +274,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppTheme.onAccent,
                       ),
                     ),
                   )
                   : TextButton(
                     onPressed: _retryNow,
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    style: TextButton.styleFrom(foregroundColor: AppTheme.onAccent),
                     child: const Text('Retry'),
                   ),
             ],

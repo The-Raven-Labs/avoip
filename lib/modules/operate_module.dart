@@ -17,10 +17,31 @@ class OperateModule extends StatefulWidget {
 
 enum _StatusFilter { all, online, offline, idle }
 
+enum _MenuAction {
+  largeGrid,
+  compactGrid,
+  list,
+  snapshots,
+  quickSave,
+  recallLast,
+}
+
+// Colours that only this screen needs. Everything else comes from AppTheme.
+//
+// Sources (Tx) are purple and screens (Rx) are blue, the app-wide rule in
+// AppTheme.typeSource / typeDisplay, so the two are told apart at a glance. The video area is dark slate, never pure black,
+// so a frame sits softly in a light page.
+const Color _videoBackdrop = Color(0xFF0F172A);
+const Color _sourceAccent = AppTheme.typeSource;
+const Color _sourceAccentSoft = AppTheme.brandPrimarySoft;
+const Color _screenAccent = AppTheme.typeDisplay;
+
 class _OperateModuleState extends State<OperateModule> {
-  // More displays than this, in more than one location: the locations start
-  // collapsed, so the page is a short list of rooms to pick from.
+  // More screens than this, in more than one room: the rooms start collapsed,
+  // so the page is a short list of rooms to pick from.
   static const int _autoCollapseOver = 30;
+  // Large system text is honoured up to here; beyond it the tiles stop fitting.
+  static const double _maxTextScale = 1.3;
 
   ViewMode _viewMode = ViewMode.largeGrid;
   bool _isSourcesView = false;
@@ -59,6 +80,11 @@ class _OperateModuleState extends State<OperateModule> {
     _routedCounts = counts;
   }
 
+  // A screen the user never put in a room is stored as "Unassigned"; people
+  // read that as jargon, so it is shown as "No room".
+  static String _roomLabel(String location) =>
+      location == 'Unassigned' ? 'No room' : location;
+
   bool get _filtering =>
       _query.trim().isNotEmpty || _filter != _StatusFilter.all;
 
@@ -68,7 +94,7 @@ class _OperateModuleState extends State<OperateModule> {
     final routed = _isSourcesView ? null : _routedSource(d);
     return d.name.toLowerCase().contains(q) ||
         d.ip.toLowerCase().contains(q) ||
-        d.location.toLowerCase().contains(q) ||
+        _roomLabel(d.location).toLowerCase().contains(q) ||
         (routed?.name.toLowerCase().contains(q) ?? false);
   }
 
@@ -87,317 +113,380 @@ class _OperateModuleState extends State<OperateModule> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: AppState.instance.stateVersionNotifier,
-      builder: (context, _, child) {
-        _reindex();
-        final isMobile = MediaQuery.of(context).size.width < 600;
-        final everything = _isSourcesView ? _sources : _allDestinations;
-        final pool = everything.where(_matchesQuery).toList();
-        return Column(
-          children: [
-            _buildControlHeader(isMobile),
-            if (everything.isNotEmpty) _buildFilterBar(pool),
-            Expanded(
-              // Slivers build only the tiles on (or just off) the screen, so
-              // 100 or 1000 screens scroll as smoothly as 10.
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: EdgeInsets.all(isMobile ? 12 : 20),
-                    sliver:
-                        _isSourcesView
-                            ? _buildSourcesSliver(pool, isMobile)
-                            : _buildDestinationsSliver(isMobile),
-                  ),
-                ],
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: media.textScaler.clamp(maxScaleFactor: _maxTextScale),
+      ),
+      child: ValueListenableBuilder<int>(
+        valueListenable: AppState.instance.stateVersionNotifier,
+        builder: (context, _, child) {
+          _reindex();
+          final isMobile = MediaQuery.of(context).size.width < 600;
+          final everything = _isSourcesView ? _sources : _allDestinations;
+          final pool = everything.where(_matchesQuery).toList();
+          return Column(
+            children: [
+              _buildToolbar(pool),
+              Expanded(
+                // Slivers build only the tiles on (or just off) the screen, so
+                // 100 or 1000 screens scroll as smoothly as 10.
+                child: CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        isMobile ? 12 : 20,
+                        isMobile ? 8 : 12,
+                        isMobile ? 12 : 20,
+                        isMobile ? 12 : 20,
+                      ),
+                      sliver:
+                          _isSourcesView
+                              ? _buildSourcesSliver(pool, isMobile)
+                              : _buildDestinationsSliver(isMobile),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildFilterBar(List<Device> pool) {
+  // ---------------------------------------------------------------- toolbar
+
+  // Two slim rows: search, filter and the menu; then Screens/Sources and how
+  // many are up. The page title is already in the app bar above.
+  Widget _buildToolbar(List<Device> pool) {
     final offline = pool.where((d) => d.status == DeviceStatus.offline).length;
-    final idle = pool.where(_isIdle).length;
-
-    Widget chip(_StatusFilter value, String label, int count) {
-      final selected = _filter == value;
-      return ChoiceChip(
-        label: Text('$label $count'),
-        selected: selected,
-        showCheckmark: false,
-        visualDensity: VisualDensity.compact,
-        selectedColor: AppTheme.brandPrimary,
-        labelStyle: TextStyle(
-          color: selected ? Colors.white : AppTheme.brandTextMuted,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-        onSelected: (_) => setState(() => _filter = value),
-      );
-    }
-
+    final online = pool.length - offline;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: const BoxDecoration(
         color: AppTheme.backgroundLight,
         border: Border(bottom: BorderSide(color: AppTheme.brandBorder)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _search,
-            onChanged: (value) => setState(() => _query = value),
-            textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 13),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText:
-                  _isSourcesView
-                      ? 'Search sources'
-                      : 'Search screens, rooms or sources',
-              prefixIcon: const Icon(Icons.search_rounded, size: 18),
-              suffixIcon:
-                  _query.isEmpty
-                      ? null
-                      : IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _search.clear();
-                          setState(() => _query = '');
-                        },
-                      ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(color: AppTheme.brandBorder),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              chip(_StatusFilter.all, 'All', pool.length),
-              chip(_StatusFilter.online, 'Online', pool.length - offline),
-              chip(_StatusFilter.offline, 'Offline', offline),
-              chip(
-                _StatusFilter.idle,
-                _isSourcesView ? 'Not in use' : 'No source',
-                idle,
-              ),
+              Expanded(child: _buildSearchField()),
+              const SizedBox(width: 4),
+              _buildFilterButton(pool),
+              _buildMenuButton(),
             ],
           ),
-        ],
-      ),
-    );
-  }
-
-  void _clearFilters() {
-    _search.clear();
-    setState(() {
-      _query = '';
-      _filter = _StatusFilter.all;
-    });
-  }
-
-  Widget _noMatches() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Nothing matches.',
-              style: TextStyle(color: Colors.grey, fontSize: 13),
-            ),
-            TextButton(
-              onPressed: _clearFilters,
-              child: const Text('Clear search and filters'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDestinationsSliver(bool isMobile) {
-    final groups = _destinationsByLocation;
-    if (groups.isEmpty) {
-      return SliverToBoxAdapter(child: _emptyState('No displays yet.'));
-    }
-    final totalDisplays = _allDestinations.length;
-    final slivers = <Widget>[];
-    for (final entry in groups.entries) {
-      final shown =
-          entry.value
-              .where((d) => _matchesQuery(d) && _matchesStatus(d))
-              .toList();
-      if (shown.isEmpty) continue;
-      slivers.add(
-        _buildLocationGroup(
-          entry.key,
-          entry.value.length,
-          shown,
-          groups.length,
-          totalDisplays,
-          isMobile,
-        ),
-      );
-    }
-    if (slivers.isEmpty) return SliverToBoxAdapter(child: _noMatches());
-    return SliverMainAxisGroup(slivers: slivers);
-  }
-
-  Widget _emptyState(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Center(
-        child: Text(
-          '$title\nDevices adopted in Discovery appear here.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey, fontSize: 13),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSourcesSliver(List<Device> pool, bool isMobile) {
-    if (_sources.isEmpty) {
-      return SliverToBoxAdapter(child: _emptyState('No sources yet.'));
-    }
-    final shown = pool.where(_matchesStatus).toList();
-    return SliverMainAxisGroup(
-      slivers: [
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: 16),
-            child: Text(
-              'Active Transmitters',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.brandTextPrimary,
-              ),
-            ),
-          ),
-        ),
-        if (shown.isEmpty)
-          SliverToBoxAdapter(child: _noMatches())
-        else
-          SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 400,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              mainAxisExtent: 100,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => _buildSourceCard(shown[index]),
-              childCount: shown.length,
-              addAutomaticKeepAlives: false,
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildSourceCard(Device source) {
-    final routedCount = _routedCounts[source.id] ?? 0;
-
-    return InkWell(
-      onTap: () => showDisplayPicker(context, source),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.highlightGrey,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.brandBorder),
-        ),
-        child: Row(
-          children: [
-            if (source.previewUrl != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 85,
-                  height: 48,
-                  child: PolledPreview(
-                    key: ValueKey(source.id),
-                    url: source.previewUrl!,
-                    deviceOffline: source.status == DeviceStatus.offline,
-                  ),
-                ),
-              )
-            else
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppTheme.brandPrimarySoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.cast_rounded,
-                  color: AppTheme.brandPrimary,
-                ),
-              ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            // Wraps, so large text moves the summary to its own line instead
+            // of cutting it off with "...".
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                _buildScopeToggle(),
+                if (pool.isNotEmpty)
                   Text(
-                    source.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    '$online online · $offline offline',
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.brandTextPrimary,
-                    ),
-                  ),
-                  Text(
-                    source.ip,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
                       color: AppTheme.brandTextMuted,
                       fontSize: 12,
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color:
-                    routedCount > 0
-                        ? AppTheme.brandSuccessBackground
-                        : AppTheme.brandBackgroundSecondary,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '$routedCount Active',
-                style: TextStyle(
-                  color:
-                      routedCount > 0
-                          ? AppTheme.brandSuccess
-                          : AppTheme.brandTextMuted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    const radius = BorderRadius.all(Radius.circular(12));
+    return TextField(
+      controller: _search,
+      onChanged: (value) => setState(() => _query = value),
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 14, color: AppTheme.brandTextPrimary),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: AppTheme.highlightGrey,
+        hintText: 'Search',
+        hintStyle: const TextStyle(color: AppTheme.brandTextMuted),
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 20,
+          color: AppTheme.brandTextMuted,
+        ),
+        suffixIcon:
+            _query.isEmpty
+                ? null
+                : IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  tooltip: 'Clear search',
+                  onPressed: () {
+                    _search.clear();
+                    setState(() => _query = '');
+                  },
                 ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+        border: const OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: AppTheme.brandBorder),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: AppTheme.brandPrimary, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterButton(List<Device> pool) {
+    final active = _filter != _StatusFilter.all;
+    return IconButton(
+      tooltip: 'Filter',
+      onPressed: () => _showFilterSheet(pool),
+      color: active ? AppTheme.brandPrimary : AppTheme.brandTextSecondary,
+      icon: Badge(
+        isLabelVisible: active,
+        smallSize: 8,
+        backgroundColor: AppTheme.brandPrimary,
+        child: const Icon(Icons.filter_list_rounded),
+      ),
+    );
+  }
+
+  Future<void> _showFilterSheet(List<Device> pool) {
+    final offline = pool.where((d) => d.status == DeviceStatus.offline).length;
+    final idle = pool.where(_isIdle).length;
+
+    Widget option(_StatusFilter value, String label, int count, IconData icon) {
+      final selected = _filter == value;
+      return ListTile(
+        leading: Icon(
+          icon,
+          color: selected ? AppTheme.brandPrimary : AppTheme.brandTextMuted,
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? AppTheme.brandPrimary : AppTheme.brandTextPrimary,
+          ),
+        ),
+        trailing: Text(
+          '$count',
+          style: const TextStyle(
+            color: AppTheme.brandTextMuted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        selected: selected,
+        onTap: () {
+          setState(() => _filter = value);
+          Navigator.pop(context);
+        },
+      );
+    }
+
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.backgroundLight,
+      showDragHandle: true,
+      builder:
+          (sheetContext) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                  child: Text(
+                    _isSourcesView ? 'Show sources' : 'Show screens',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.brandTextPrimary,
+                    ),
+                  ),
+                ),
+                option(
+                  _StatusFilter.all,
+                  'All',
+                  pool.length,
+                  Icons.apps_rounded,
+                ),
+                option(
+                  _StatusFilter.online,
+                  'Online',
+                  pool.length - offline,
+                  Icons.check_circle_outline_rounded,
+                ),
+                option(
+                  _StatusFilter.offline,
+                  'Offline',
+                  offline,
+                  Icons.power_off_outlined,
+                ),
+                option(
+                  _StatusFilter.idle,
+                  _isSourcesView ? 'Not in use' : 'No source',
+                  idle,
+                  Icons.hide_source_rounded,
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+    );
+  }
+
+  Widget _buildMenuButton() {
+    PopupMenuItem<_MenuAction> item(
+      _MenuAction value,
+      IconData icon,
+      String label,
+    ) {
+      return PopupMenuItem<_MenuAction>(
+        value: value,
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: AppTheme.brandTextSecondary),
+            const SizedBox(width: 12),
+            Flexible(child: Text(label)),
+          ],
+        ),
+      );
+    }
+
+    CheckedPopupMenuItem<_MenuAction> layout(
+      _MenuAction value,
+      ViewMode mode,
+      String label,
+    ) {
+      return CheckedPopupMenuItem<_MenuAction>(
+        value: value,
+        checked: _viewMode == mode,
+        child: Text(label),
+      );
+    }
+
+    return PopupMenuButton<_MenuAction>(
+      tooltip: 'Layout and more',
+      icon: const Icon(
+        Icons.more_vert_rounded,
+        color: AppTheme.brandTextSecondary,
+      ),
+      color: AppTheme.backgroundLight,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: _onMenu,
+      itemBuilder:
+          (context) => [
+            layout(_MenuAction.largeGrid, ViewMode.largeGrid, 'Large grid'),
+            layout(
+              _MenuAction.compactGrid,
+              ViewMode.compactGrid,
+              'Compact grid',
+            ),
+            layout(_MenuAction.list, ViewMode.list, 'List'),
+            const PopupMenuDivider(),
+            item(
+              _MenuAction.snapshots,
+              Icons.auto_awesome_motion_rounded,
+              'Snapshots',
+            ),
+            item(_MenuAction.quickSave, Icons.save_outlined, 'Quick save'),
+            item(_MenuAction.recallLast, Icons.history_rounded, 'Recall last'),
+          ],
+    );
+  }
+
+  void _onMenu(_MenuAction action) {
+    switch (action) {
+      case _MenuAction.largeGrid:
+        setState(() => _viewMode = ViewMode.largeGrid);
+      case _MenuAction.compactGrid:
+        setState(() => _viewMode = ViewMode.compactGrid);
+      case _MenuAction.list:
+        setState(() => _viewMode = ViewMode.list);
+      case _MenuAction.snapshots:
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const SnapshotsModule(showAppBar: true),
+          ),
+        );
+      case _MenuAction.quickSave:
+        _quickSave();
+      case _MenuAction.recallLast:
+        _recallLatest();
+    }
+  }
+
+  Widget _buildScopeToggle() {
+    // Scales down on a very narrow phone with large text instead of
+    // overflowing; at normal sizes it is untouched.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: AppTheme.highlightGrey,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.brandBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _scopeOption(false, 'Screens', Icons.monitor_rounded),
+            _scopeOption(true, 'Sources', Icons.cast_rounded),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _scopeOption(bool sources, String label, IconData icon) {
+    final selected = _isSourcesView == sources;
+    return InkWell(
+      onTap: () => setState(() => _isSourcesView = sources),
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.brandPrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : AppTheme.brandTextSecondary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : AppTheme.brandTextSecondary,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -406,154 +495,14 @@ class _OperateModuleState extends State<OperateModule> {
     );
   }
 
-  Widget _buildControlHeader(bool isMobile) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.backgroundLight,
-        border: const Border(bottom: BorderSide(color: AppTheme.brandBorder)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    const Text(
-                      'Operate',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.brandTextPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.brandPrimarySoft,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        _isSourcesView
-                            ? '${_sources.length} Src'
-                            : '${_allDestinations.length} Disp',
-                        style: TextStyle(
-                          color: AppTheme.brandPrimary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SnapshotsModule(showAppBar: true),
-                    ),
-                  );
-                },
-                icon: const Icon(
-                  Icons.auto_awesome_motion_rounded,
-                  color: AppTheme.brandPrimary,
-                  size: 20,
-                ),
-                tooltip: 'Snapshots',
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              if (!isMobile) ...[
-                const SizedBox(width: 12),
-                _buildDisplaysSourcesToggle(isMobile),
-                const SizedBox(width: 12),
-                _buildViewModeSwitcher(),
-                const SizedBox(width: 12),
-                _buildQuickActions(),
-              ],
-            ],
-          ),
-          if (isMobile) ...[
-            const SizedBox(height: 8),
-            // Wraps onto another line when large text makes it too wide.
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                _buildDisplaysSourcesToggle(isMobile),
-                _buildViewModeSwitcher(),
-                _buildQuickActions(),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDisplaysSourcesToggle(bool isMobile) {
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: AppTheme.highlightGrey,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _viewModeToggleCap(
-            '_isSourcesView',
-            false,
-            isMobile ? 'D' : 'Displays',
-            Icons.monitor,
-          ),
-          _viewModeToggleCap(
-            '_isSourcesView',
-            true,
-            isMobile ? 'S' : 'Sources',
-            Icons.cast,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildViewModeSwitcher() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.highlightGrey,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.brandBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _viewModeCapsule(ViewMode.largeGrid, Icons.grid_view_rounded),
-          Container(width: 1, height: 16, color: AppTheme.brandBorder),
-          _viewModeCapsule(ViewMode.compactGrid, Icons.grid_on_rounded),
-          Container(width: 1, height: 16, color: AppTheme.brandBorder),
-          _viewModeCapsule(ViewMode.list, Icons.view_list_rounded),
-        ],
-      ),
-    );
-  }
+  // ----------------------------------------------------------- quick actions
 
   void _toast(String message, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: error ? Colors.orangeAccent : null,
+        backgroundColor: error ? AppTheme.warningText : null,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -603,68 +552,30 @@ class _OperateModuleState extends State<OperateModule> {
     await recallSnapshot(messenger, snapshots.last);
   }
 
-  Widget _buildQuickActions() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: _quickSave,
-          icon: const Icon(
-            Icons.save_outlined,
-            color: Colors.greenAccent,
-            size: 20,
-          ),
-          tooltip: 'Quick Save State',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          onPressed: _recallLatest,
-          icon: const Icon(
-            Icons.history_rounded,
-            color: Colors.blueAccent,
-            size: 20,
-          ),
-          tooltip: 'Recall Last',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
-        ),
-      ],
-    );
+  // ----------------------------------------------------------------- slivers
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() {
+      _query = '';
+      _filter = _StatusFilter.all;
+    });
   }
 
-  Widget _viewModeToggleCap(
-    String property,
-    bool value,
-    String label,
-    IconData icon,
-  ) {
-    final isSelected = _isSourcesView == value;
-    return InkWell(
-      onTap: () => setState(() => _isSourcesView = value),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.brandPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
+  Widget _noMatches() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected ? Colors.white : AppTheme.brandTextMuted,
+            const Text(
+              'Nothing matches.',
+              style: TextStyle(color: AppTheme.brandTextMuted, fontSize: 14),
             ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : AppTheme.brandTextMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
+            TextButton(
+              onPressed: _clearFilters,
+              child: const Text('Clear search and filters'),
             ),
           ],
         ),
@@ -672,24 +583,45 @@ class _OperateModuleState extends State<OperateModule> {
     );
   }
 
-  Widget _viewModeCapsule(ViewMode mode, IconData icon) {
-    final isSelected = _viewMode == mode;
-    return InkWell(
-      onTap: () => setState(() => _viewMode = mode),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.brandPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          icon,
-          size: 18,
-          color: isSelected ? Colors.white : AppTheme.brandTextMuted,
+  Widget _emptyState(String title) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Center(
+        child: Text(
+          '$title\nDevices adopted in Discovery appear here.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AppTheme.brandTextMuted, fontSize: 14),
         ),
       ),
     );
+  }
+
+  Widget _buildDestinationsSliver(bool isMobile) {
+    final groups = _destinationsByLocation;
+    if (groups.isEmpty) {
+      return SliverToBoxAdapter(child: _emptyState('No screens yet.'));
+    }
+    final totalScreens = _allDestinations.length;
+    final slivers = <Widget>[];
+    for (final entry in groups.entries) {
+      final shown =
+          entry.value
+              .where((d) => _matchesQuery(d) && _matchesStatus(d))
+              .toList();
+      if (shown.isEmpty) continue;
+      slivers.add(
+        _buildLocationGroup(
+          entry.key,
+          entry.value.length,
+          shown,
+          groups.length,
+          totalScreens,
+          isMobile,
+        ),
+      );
+    }
+    if (slivers.isEmpty) return SliverToBoxAdapter(child: _noMatches());
+    return SliverMainAxisGroup(slivers: slivers);
   }
 
   Widget _buildLocationGroup(
@@ -697,13 +629,13 @@ class _OperateModuleState extends State<OperateModule> {
     int totalInLocation,
     List<Device> devices,
     int groupCount,
-    int totalDisplays,
+    int totalScreens,
     bool isMobile,
   ) {
     // Searching opens every room that has a match; otherwise a big site
     // starts collapsed. A tap on the header always wins.
     final defaultExpanded =
-        _filtering || !(groupCount > 1 && totalDisplays > _autoCollapseOver);
+        _filtering || !(groupCount > 1 && totalScreens > _autoCollapseOver);
     final isExpanded = _expandedLocations[location] ?? defaultExpanded;
 
     return SliverMainAxisGroup(
@@ -714,12 +646,11 @@ class _OperateModuleState extends State<OperateModule> {
             totalInLocation,
             devices.length,
             isExpanded,
-            defaultExpanded,
           ),
         ),
         if (isExpanded)
           SliverPadding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
             sliver:
                 _viewMode != ViewMode.list
                     ? SliverGrid(
@@ -729,7 +660,7 @@ class _OperateModuleState extends State<OperateModule> {
                         crossAxisSpacing: isMobile ? 12 : 16,
                         mainAxisSpacing: isMobile ? 12 : 16,
                         mainAxisExtent:
-                            _viewMode == ViewMode.largeGrid ? 200 : 180,
+                            _viewMode == ViewMode.largeGrid ? 208 : 184,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (ctx, i) => _buildGridCard(devices[i]),
@@ -745,7 +676,7 @@ class _OperateModuleState extends State<OperateModule> {
                       ),
                     ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+        const SliverToBoxAdapter(child: SizedBox(height: 12)),
       ],
     );
   }
@@ -757,72 +688,268 @@ class _OperateModuleState extends State<OperateModule> {
     int total,
     int shown,
     bool isExpanded,
-    bool defaultExpanded,
   ) {
     final count =
         shown == total
-            ? '$total display${total == 1 ? '' : 's'}'
+            ? '$total screen${total == 1 ? '' : 's'}'
             : '$shown of $total';
     return ColoredBox(
       color: AppTheme.backgroundLight,
-      child: Container(
-        decoration: BoxDecoration(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
           color: AppTheme.highlightGrey,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppTheme.brandBorder),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap:
-              () => setState(() => _expandedLocations[location] = !isExpanded),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    location,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: AppTheme.brandBorder),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap:
+                () =>
+                    setState(() => _expandedLocations[location] = !isExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    location == 'Unassigned'
+                        ? Icons.help_outline_rounded
+                        : Icons.meeting_room_outlined,
+                    size: 18,
+                    color: AppTheme.brandTextSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _roomLabel(location),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: AppTheme.brandTextPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.brandPrimarySoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            count,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.brandPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
+                  Icon(
+                    isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: AppTheme.brandTextMuted,
                   ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.brandPrimarySoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    count,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.brandPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Icon(
-                  isExpanded
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
-                  color: AppTheme.brandTextMuted,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  // ----------------------------------------------------------------- sources
+
+  Widget _buildSourcesSliver(List<Device> pool, bool isMobile) {
+    if (_sources.isEmpty) {
+      return SliverToBoxAdapter(child: _emptyState('No sources yet.'));
+    }
+    final shown = pool.where(_matchesStatus).toList();
+    if (shown.isEmpty) return SliverToBoxAdapter(child: _noMatches());
+    return SliverGrid(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 400,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: 96,
+      ),
+      delegate: SliverChildBuilderDelegate(
+        (context, index) => _buildSourceCard(shown[index]),
+        childCount: shown.length,
+        addAutomaticKeepAlives: false,
+      ),
+    );
+  }
+
+  Widget _buildSourceCard(Device source) {
+    final routedCount = _routedCounts[source.id] ?? 0;
+    final inUse = routedCount > 0;
+
+    return Material(
+      color: AppTheme.brandCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppTheme.brandBorder),
+      ),
+      child: InkWell(
+        onTap: () => showDisplayPicker(context, source),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              // A purple outline marks a source; screens use blue.
+              Container(
+                width: 88,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: _sourceAccentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _sourceAccent, width: 2),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child:
+                      source.previewUrl != null
+                          ? ColoredBox(
+                            color: _videoBackdrop,
+                            child: PolledPreview(
+                              key: ValueKey(source.id),
+                              url: source.previewUrl!,
+                              deviceOffline:
+                                  source.status == DeviceStatus.offline,
+                            ),
+                          )
+                          : const Center(
+                            child: Icon(
+                              Icons.cast_rounded,
+                              color: _sourceAccent,
+                            ),
+                          ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        _statusDot(source.status),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            source.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: AppTheme.brandTextPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      source.ip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.brandTextMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        _pill(
+                          'SOURCE',
+                          background: _sourceAccentSoft,
+                          foreground: _sourceAccent,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: _pill(
+                            '$routedCount Active',
+                            background:
+                                inUse
+                                    ? AppTheme.brandSuccessBackground
+                                    : AppTheme.brandBackgroundSecondary,
+                            foreground:
+                                inUse
+                                    ? AppTheme.brandSuccess
+                                    : AppTheme.brandTextMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(
+    String text, {
+    required Color background,
+    required Color foreground,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: foreground,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  // Green online, amber while it needs attention, red offline.
+  Widget _statusDot(DeviceStatus status) {
+    final color = switch (status) {
+      DeviceStatus.online => AppTheme.statusOnline,
+      DeviceStatus.offline => AppTheme.statusError,
+      DeviceStatus.pending || DeviceStatus.warning => AppTheme.brandWarning,
+    };
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+
+  // ------------------------------------------------------------------ routes
 
   // The source [dest] is showing. None if its route points at a source that
   // is no longer on the network, even if the app still remembers one.
@@ -847,7 +974,7 @@ class _OperateModuleState extends State<OperateModule> {
           _staleRouteText,
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: Colors.orangeAccent, fontSize: fontSize),
+          style: TextStyle(color: AppTheme.warningText, fontSize: fontSize),
         ),
       );
     }
@@ -859,46 +986,74 @@ class _OperateModuleState extends State<OperateModule> {
         'by channel $channel',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: Colors.grey.shade500, fontSize: fontSize),
+        style: TextStyle(color: AppTheme.brandTextMuted, fontSize: fontSize),
       ),
     );
   }
 
+  void _toggleSelected(Device dest) {
+    setState(() {
+      _selectedDestinationId =
+          _selectedDestinationId == dest.id ? null : dest.id;
+    });
+  }
+
+  Widget _selectSourceButton(Device dest, {required bool compact}) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: () => _pickSource(dest),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppTheme.brandPrimary,
+          foregroundColor: Colors.white,
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: Text(
+          'Select Source',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: compact ? 11 : 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------- cards
+
   Widget _buildGridCard(Device dest) {
     final activeSource = _routedSource(dest);
-    final note = _routeNote(
-      dest,
-      fontSize: _viewMode == ViewMode.compactGrid ? 9 : 10,
-    );
+    final compact = _viewMode == ViewMode.compactGrid;
+    final note = _routeNote(dest, fontSize: compact ? 10 : 11);
     final isSelected = _selectedDestinationId == dest.id;
+    final routed = activeSource != null;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onLongPress: () => _showDeleteDeviceDialog(dest),
-      onTap: () {
-        setState(() {
-          if (_selectedDestinationId == dest.id) {
-            _selectedDestinationId = null;
-          } else {
-            _selectedDestinationId = dest.id;
-          }
-        });
-      },
+      onTap: () => _toggleSelected(dest),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.grey.shade900,
+          color: AppTheme.brandCard,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? Colors.greenAccent : Colors.grey.shade800,
-            width: isSelected ? 3 : 2,
+            color: isSelected ? _screenAccent : AppTheme.brandBorder,
+            width: isSelected ? 2 : 1,
           ),
           boxShadow: [
             BoxShadow(
               color:
                   isSelected
-                      ? Colors.greenAccent.withValues(alpha: 0.2)
-                      : Colors.black.withValues(alpha: 0.3),
-              blurRadius: isSelected ? 15 : 10,
-              offset: const Offset(0, 4),
+                      ? _screenAccent.withValues(alpha: 0.18)
+                      : const Color(0x14111827),
+              blurRadius: isSelected ? 16 : 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -906,53 +1061,65 @@ class _OperateModuleState extends State<OperateModule> {
           borderRadius: BorderRadius.circular(14),
           child: Column(
             children: [
-              Expanded(child: _buildVideoPreview(dest, activeSource)),
-              Container(
-                color: Colors.black,
-                padding: EdgeInsets.symmetric(
-                  horizontal: _viewMode == ViewMode.compactGrid ? 4 : 16,
-                  vertical: 10,
+              Expanded(
+                child: ColoredBox(
+                  color: _videoBackdrop,
+                  child: _buildVideoPreview(dest, activeSource),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 8 : 12,
+                  8,
+                  compact ? 8 : 12,
+                  8,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      dest.name,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: _viewMode == ViewMode.compactGrid ? 11 : 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        _statusDot(dest.status),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            dest.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppTheme.brandTextPrimary,
+                              fontSize: compact ? 12 : 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
                         Icon(
-                          Icons.cast_connected,
-                          size: _viewMode == ViewMode.compactGrid ? 9 : 10,
-                          color: Colors.grey.shade400,
+                          Icons.cast_connected_rounded,
+                          size: compact ? 11 : 12,
+                          color:
+                              routed ? _sourceAccent : AppTheme.brandTextMuted,
                         ),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             activeSource?.name ?? 'None',
-                            style: TextStyle(
-                              color:
-                                  activeSource != null
-                                      ? Colors.greenAccent
-                                      : Colors.grey.shade600,
-                              fontSize:
-                                  _viewMode == ViewMode.compactGrid ? 10 : 11,
-                              fontWeight:
-                                  activeSource != null
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color:
+                                  routed
+                                      ? _sourceAccent
+                                      : AppTheme.brandTextMuted,
+                              fontSize: compact ? 11 : 12,
+                              fontWeight:
+                                  routed ? FontWeight.w700 : FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -960,26 +1127,7 @@ class _OperateModuleState extends State<OperateModule> {
                     if (note != null) note,
                     if (isSelected) ...[
                       const SizedBox(height: 8),
-                      GestureDetector(
-                        onTap: () => _pickSource(dest),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: Colors.greenAccent,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'Select Source',
-                              style: TextStyle(
-                                color: Colors.black,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      _selectSourceButton(dest, compact: compact),
                     ],
                   ],
                 ),
@@ -993,44 +1141,37 @@ class _OperateModuleState extends State<OperateModule> {
 
   Widget _buildListCard(Device dest) {
     final activeSource = _routedSource(dest);
-    final note = _routeNote(dest, fontSize: 11);
+    final note = _routeNote(dest, fontSize: 12);
     final isSelected = _selectedDestinationId == dest.id;
+    final routed = activeSource != null;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onLongPress: () => _showDeleteDeviceDialog(dest),
-      onTap: () {
-        setState(() {
-          if (_selectedDestinationId == dest.id) {
-            _selectedDestinationId = null;
-          } else {
-            _selectedDestinationId = dest.id;
-          }
-        });
-      },
+      onTap: () => _toggleSelected(dest),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: Colors.grey.shade900,
-          borderRadius: BorderRadius.circular(12),
+          color: AppTheme.brandCard,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? Colors.greenAccent : Colors.grey.shade800,
+            color: isSelected ? _screenAccent : AppTheme.brandBorder,
             width: isSelected ? 2 : 1,
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
               Container(
-                width: 80,
-                height: 50,
+                width: 88,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.grey.shade800),
+                  color: _videoBackdrop,
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(10),
                   child: _buildVideoPreview(
                     dest,
                     activeSource,
@@ -1038,47 +1179,54 @@ class _OperateModuleState extends State<OperateModule> {
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      dest.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                        color: Colors.white,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        _statusDot(dest.status),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            dest.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: AppTheme.brandTextPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
                         Icon(
-                          Icons.cast_connected,
-                          size: 12,
-                          color: Colors.grey.shade400,
+                          Icons.cast_connected_rounded,
+                          size: 13,
+                          color:
+                              routed ? _sourceAccent : AppTheme.brandTextMuted,
                         ),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             activeSource?.name ?? 'No Source',
-                            style: TextStyle(
-                              color:
-                                  activeSource != null
-                                      ? Colors.greenAccent
-                                      : Colors.grey.shade600,
-                              fontSize: 12,
-                              fontWeight:
-                                  activeSource != null
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color:
+                                  routed
+                                      ? _sourceAccent
+                                      : AppTheme.brandTextMuted,
+                              fontSize: 12,
+                              fontWeight:
+                                  routed ? FontWeight.w700 : FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -1089,24 +1237,9 @@ class _OperateModuleState extends State<OperateModule> {
               ),
               if (isSelected) ...[
                 const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () => _pickSource(dest),
-                  style: ElevatedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: Colors.greenAccent,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: const Text(
-                    'Select Source',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
+                SizedBox(
+                  width: 112,
+                  child: _selectSourceButton(dest, compact: true),
                 ),
               ],
             ],
@@ -1121,21 +1254,21 @@ class _OperateModuleState extends State<OperateModule> {
       context: context,
       builder:
           (context) => AlertDialog(
-            backgroundColor: Colors.grey.shade900,
+            backgroundColor: AppTheme.backgroundLight,
             title: const Text(
-              'Remove Display',
-              style: TextStyle(color: Colors.white),
+              'Remove screen',
+              style: TextStyle(color: AppTheme.brandTextPrimary),
             ),
             content: Text(
-              'Are you sure you want to remove "${dest.name}" from ${dest.location}?',
-              style: TextStyle(color: Colors.grey.shade300),
+              'Are you sure you want to remove "${dest.name}" from ${_roomLabel(dest.location)}?',
+              style: const TextStyle(color: AppTheme.brandTextSecondary),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: AppTheme.brandTextMuted),
                 ),
               ),
               TextButton(
@@ -1153,7 +1286,7 @@ class _OperateModuleState extends State<OperateModule> {
                 },
                 child: const Text(
                   'Remove',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: AppTheme.brandError),
                 ),
               ),
             ],
@@ -1180,26 +1313,6 @@ class _OperateModuleState extends State<OperateModule> {
                 deviceOffline: dest.status == DeviceStatus.offline,
               )
               : DeviceThumbnail(device: routedSource!),
-          if (showOverlay && routedSource != null)
-            Positioned(
-              top: 8,
-              left: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  routedSource.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
           if (showOverlay &&
               _selectedDestinationId == dest.id &&
               (dest.streamUrl != null || dest.previewUrl != null))
@@ -1208,26 +1321,28 @@ class _OperateModuleState extends State<OperateModule> {
       );
     }
 
-    return Container(
-      color: Colors.grey.shade900,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.monitor_outlined, size: 24, color: Colors.grey.shade700),
-            if (showOverlay) ...[
-              const SizedBox(height: 4),
-              const Text(
-                'NO SIGNAL',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.monitor_outlined,
+            size: 24,
+            color: Color(0xFF64748B),
+          ),
+          if (showOverlay) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'NO SIGNAL',
+              style: TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

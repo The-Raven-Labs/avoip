@@ -475,7 +475,7 @@ class _ServerSetupScreenState extends State<ServerSetupScreen> {
             onPressed: _continueWithTypedIp,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.brandPrimary,
-              foregroundColor: Colors.white,
+              foregroundColor: AppTheme.onAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

@@ -80,13 +80,16 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppTheme.textMuted),
+                ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: const Text(
                   'Decommission',
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: AppTheme.brandError),
                 ),
               ),
             ],
@@ -163,7 +166,10 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Divider(color: AppTheme.brandBorder, height: 24),
+                          const Divider(
+                            color: AppTheme.brandBorder,
+                            height: 24,
+                          ),
                           TextField(
                             controller: nameCtrl,
                             style: const TextStyle(
@@ -172,7 +178,9 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                             ),
                             decoration: InputDecoration(
                               labelText: 'Alias Name',
-                              labelStyle: const TextStyle(color: AppTheme.textMuted),
+                              labelStyle: const TextStyle(
+                                color: AppTheme.textMuted,
+                              ),
                               prefixIcon: const Icon(
                                 Icons.abc,
                                 color: AppTheme.textMuted,
@@ -196,7 +204,9 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                             ),
                             decoration: InputDecoration(
                               labelText: 'Deployment Zone',
-                              labelStyle: const TextStyle(color: AppTheme.textMuted),
+                              labelStyle: const TextStyle(
+                                color: AppTheme.textMuted,
+                              ),
                               prefixIcon: const Icon(
                                 Icons.place_outlined,
                                 color: AppTheme.textMuted,
@@ -236,8 +246,9 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                                     SnackBar(
                                       content: Text(
                                         '${device.name} decommissioned',
+                                        style: const TextStyle(color: AppTheme.onAccent),
                                       ),
-                                      backgroundColor: Colors.redAccent,
+                                      backgroundColor: AppTheme.brandError,
                                       behavior: SnackBarBehavior.floating,
                                     ),
                                   );
@@ -246,7 +257,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                               child: const Text(
                                 'DECOMMISSION',
                                 style: TextStyle(
-                                  color: Colors.redAccent,
+                                  color: AppTheme.brandError,
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -257,7 +268,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                               child: const Text(
                                 'CANCEL',
                                 style: TextStyle(
-                                  color: Colors.grey,
+                                  color: AppTheme.textMuted,
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -266,7 +277,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppTheme.brandPrimary,
-                                foregroundColor: Colors.white,
+                                foregroundColor: AppTheme.onAccent,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -321,8 +332,9 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                                     SnackBar(
                                       content: Text(
                                         '${device.name} Configured',
+                                        style: const TextStyle(color: AppTheme.onAccent),
                                       ),
-                                      backgroundColor: Colors.greenAccent,
+                                      backgroundColor: AppTheme.successText,
                                       behavior: SnackBarBehavior.floating,
                                     ),
                                   );
@@ -394,7 +406,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                     child: Text(
                       'No devices yet.\nDevices adopted in Discovery appear here.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                      style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
                     ),
                   ),
                 ),
@@ -430,13 +442,13 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
     final isOnline = dev.status == DeviceStatus.online;
     // Pending = not confirmed by the controller yet (just opened the app).
     final isChecking = dev.status == DeviceStatus.pending;
-    final typeColor = isTx ? Colors.purpleAccent : Colors.blueAccent;
+    final typeColor = isTx ? AppTheme.typeSource : AppTheme.typeDisplay;
     final statusColor =
         isOnline
-            ? Colors.greenAccent
+            ? AppTheme.successText
             : isChecking
-            ? Colors.grey
-            : Colors.redAccent;
+            ? AppTheme.textMuted
+            : AppTheme.brandError;
     final statusText =
         isOnline
             ? 'ONLINE'
@@ -451,7 +463,9 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color:
-              isOnline || isChecking ? AppTheme.brandBorder : Colors.redAccent,
+              isOnline || isChecking
+                  ? AppTheme.brandBorder
+                  : AppTheme.brandError,
         ),
       ),
       child: InkWell(
@@ -460,68 +474,68 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildDeviceIcon(dev),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  dev.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: AppTheme.accentWhite,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildDeviceIcon(dev),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _tag(isTx ? 'TX' : 'RX', typeColor),
-                    if (isTx && dev.channel != null)
-                      _tag('Ch ${dev.channel}', Colors.orangeAccent),
-                    _tag(statusText, statusColor),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.lan_outlined,
-                      size: 12,
-                      color: Colors.grey.shade500,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        dev.ip,
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      dev.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppTheme.accentWhite,
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        _tag(isTx ? 'TX' : 'RX', typeColor),
+                        if (isTx && dev.channel != null)
+                          _tag('Ch ${dev.channel}', AppTheme.warningText),
+                        _tag(statusText, statusColor),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.lan_outlined,
+                          size: 12,
+                          color: AppTheme.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            dev.ip,
+                            style: TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 12,
+                              fontFamily: 'monospace',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          _miniActionButton(
-            icon: Icons.tune_rounded,
-            tooltip: 'Configure',
-            onTap: () => _showEditDeviceDialog(dev),
-          ),
-        ],
+              ),
+              const SizedBox(width: 8),
+              _miniActionButton(
+                icon: Icons.tune_rounded,
+                tooltip: 'Configure',
+                onTap: () => _showEditDeviceDialog(dev),
+              ),
+            ],
           ),
         ),
       ),
@@ -550,9 +564,9 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
   Widget _buildDeviceIcon(Device dev) {
     final isTx = dev.type == DeviceType.tx;
     final dotColor = switch (dev.status) {
-      DeviceStatus.online => Colors.greenAccent,
-      DeviceStatus.pending => Colors.grey,
-      _ => Colors.redAccent,
+      DeviceStatus.online => AppTheme.brandSuccess,
+      DeviceStatus.pending => AppTheme.textMuted,
+      _ => AppTheme.brandError,
     };
 
     return Stack(
@@ -568,7 +582,7 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
           // A play button for sources, a screen for displays.
           child: Icon(
             isTx ? Icons.play_arrow_rounded : Icons.monitor,
-            color: isTx ? Colors.purpleAccent : Colors.blueAccent,
+            color: isTx ? AppTheme.typeSource : AppTheme.typeDisplay,
             size: isTx ? 30 : 24,
           ),
         ),

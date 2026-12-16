@@ -24,6 +24,11 @@ class UtilitiesModule extends StatefulWidget {
 }
 
 class _UtilitiesModuleState extends State<UtilitiesModule> {
+  // brandError is for icons and borders; small red text on the pale red tint
+  // needs a slightly darker shade to stay above 4.5:1.
+  static final Color _errorText =
+      Color.lerp(AppTheme.brandError, AppTheme.textMain, 0.25)!;
+
   // While the SC-1 is still looking at the switch ("pending"), ask again
   // every few seconds, up to about two minutes.
   static const Duration _pendingPollEvery = Duration(seconds: 5);
@@ -226,7 +231,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
                     onPressed: _load,
                     icon: const Icon(
                       Icons.refresh_rounded,
-                      color: Colors.white70,
+                      color: AppTheme.textMuted,
                     ),
                     tooltip: 'Refresh',
                   ),
@@ -318,17 +323,17 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.redAccent.withValues(alpha: 0.06),
+        color: AppTheme.brandErrorBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
+        border: Border.all(color: AppTheme.brandError),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Factory reset',
             style: TextStyle(
-              color: Colors.redAccent,
+              color: _errorText,
               fontWeight: FontWeight.bold,
               fontSize: 16,
             ),
@@ -337,7 +342,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
           const Text(
             'Returns the SC-1 to a clean slate: clears saved scenes, settings, '
             'devices and its saved Wi-Fi. The Tx/Rx boxes are not changed.',
-            style: TextStyle(color: AppTheme.textMuted, height: 1.4),
+            style: TextStyle(color: AppTheme.brandTextSecondary, height: 1.4),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -349,14 +354,14 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.redAccent,
+                        color: AppTheme.brandError,
                       ),
                     )
                     : const Icon(Icons.restart_alt_rounded),
             label: const Text('Full Reset'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.redAccent,
-              side: const BorderSide(color: Colors.redAccent),
+              foregroundColor: _errorText,
+              side: const BorderSide(color: AppTheme.brandError),
             ),
           ),
         ],
@@ -368,8 +373,11 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: error ? Colors.redAccent : null,
+        content: Text(
+          message,
+          style: const TextStyle(color: AppTheme.onAccent),
+        ),
+        backgroundColor: error ? AppTheme.brandError : AppTheme.successText,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -396,7 +404,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
                 onPressed: () => Navigator.pop(ctx, false),
                 child: const Text(
                   'Cancel',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: AppTheme.textMuted),
                 ),
               ),
               TextButton(
@@ -404,7 +412,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
                 child: const Text(
                   'Reset',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: AppTheme.brandError,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -578,8 +586,8 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 title,
-                style: TextStyle(
-                  color: Colors.grey.shade500,
+                style: const TextStyle(
+                  color: AppTheme.textMuted,
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.2,
@@ -620,19 +628,19 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
         child: Column(
           children: [
             if (icon != null)
-              Icon(icon, size: 48, color: Colors.grey.shade700)
+              Icon(icon, size: 48, color: AppTheme.textMuted)
             else
               const CircularProgressIndicator(color: AppTheme.accentWhite),
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(color: Colors.white, fontSize: 16),
+              style: const TextStyle(color: AppTheme.textMain, fontSize: 16),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
               detail,
-              style: const TextStyle(color: Colors.grey, fontSize: 13),
+              style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
               textAlign: TextAlign.center,
             ),
             if (onRetry != null)
@@ -691,8 +699,8 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
         border: Border.all(
           color:
               reachable
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : Colors.redAccent,
+                  ? AppTheme.brandBorder
+                  : AppTheme.brandError,
         ),
       ),
       child: Column(
@@ -703,7 +711,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
             children: [
               Icon(
                 unit.isTx ? Icons.play_arrow_rounded : Icons.monitor,
-                color: unit.isTx ? Colors.purpleAccent : Colors.blueAccent,
+                color: unit.isTx ? AppTheme.typeSource : AppTheme.typeDisplay,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -722,8 +730,8 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
                     ),
                     Text(
                       unit.ip,
-                      style: TextStyle(
-                        color: Colors.grey.shade500,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
                         fontSize: 12,
                         fontFamily: 'monospace',
                       ),
@@ -734,7 +742,8 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
               const SizedBox(width: 8),
               _chip(
                 reachable ? 'ONLINE' : 'NOT RESPONDING',
-                reachable ? Colors.greenAccent : Colors.redAccent,
+                reachable ? AppTheme.brandSuccess : AppTheme.brandError,
+                reachable ? AppTheme.successText : _errorText,
               ),
             ],
           ),
@@ -756,13 +765,13 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
             width: 96,
             child: Text(
               label,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+              style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
           ),
           Expanded(
             child: Text(
               value ?? '—',
-              style: TextStyle(color: color ?? Colors.white, fontSize: 12),
+              style: TextStyle(color: color ?? AppTheme.textMain, fontSize: 12),
             ),
           ),
         ],
@@ -778,11 +787,11 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
       color:
           value == null
               ? null
-              : (value ? Colors.greenAccent : Colors.orangeAccent),
+              : (value ? AppTheme.successText : AppTheme.warningText),
     );
   }
 
-  Widget _chip(String text, Color color) {
+  Widget _chip(String text, Color color, Color textColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -793,7 +802,7 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
       child: Text(
         text,
         style: TextStyle(
-          color: color,
+          color: textColor,
           fontSize: 9,
           fontWeight: FontWeight.bold,
         ),

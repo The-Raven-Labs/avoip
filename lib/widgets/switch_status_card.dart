@@ -108,13 +108,26 @@ class SwitchStatusCard extends StatelessWidget {
 
     final text = describeSwitchState(status);
     final (color, icon) = switch (text.severity) {
-      SwitchSeverity.good => (Colors.greenAccent, Icons.check_circle_rounded),
+      SwitchSeverity.good => (
+        AppTheme.brandSuccess,
+        Icons.check_circle_rounded,
+      ),
       SwitchSeverity.warning => (
-        Colors.orangeAccent,
+        AppTheme.brandWarning,
         Icons.warning_amber_rounded,
       ),
-      SwitchSeverity.problem => (Colors.redAccent, Icons.error_rounded),
-      SwitchSeverity.working => (Colors.white70, Icons.hourglass_top_rounded),
+      SwitchSeverity.problem => (AppTheme.brandError, Icons.error_rounded),
+      SwitchSeverity.working => (
+        AppTheme.brandTextMuted,
+        Icons.hourglass_top_rounded,
+      ),
+    };
+    // Small text needs the darker shades to reach 4.5:1 on the light panel.
+    final headlineColor = switch (text.severity) {
+      SwitchSeverity.good => AppTheme.successText,
+      SwitchSeverity.warning => AppTheme.warningText,
+      SwitchSeverity.problem => AppTheme.brandError,
+      SwitchSeverity.working => AppTheme.brandTextSecondary,
     };
     final busy = checking || status.state == SwitchState.pending;
     // "ok" needs no explanation; every other state shows the controller's.
@@ -135,8 +148,8 @@ class SwitchStatusCard extends StatelessWidget {
         border: Border.all(
           color:
               text.severity == SwitchSeverity.problem
-                  ? Colors.redAccent
-                  : Colors.white.withValues(alpha: 0.1),
+                  ? AppTheme.brandError
+                  : AppTheme.brandBorder,
         ),
       ),
       child: Column(
@@ -145,7 +158,7 @@ class SwitchStatusCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.hub_outlined, color: Colors.lightBlueAccent),
+              const Icon(Icons.hub_outlined, color: AppTheme.brandInfo),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -162,7 +175,7 @@ class SwitchStatusCard extends StatelessWidget {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Colors.grey.shade500,
+                        color: AppTheme.textMuted,
                         fontSize: 12,
                       ),
                       maxLines: 2,
@@ -183,7 +196,7 @@ class SwitchStatusCard extends StatelessWidget {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white70,
+                      color: AppTheme.textMuted,
                     ),
                   )
                   : Icon(icon, color: color, size: 20),
@@ -192,7 +205,7 @@ class SwitchStatusCard extends StatelessWidget {
                 child: Text(
                   text.headline,
                   style: TextStyle(
-                    color: color,
+                    color: headlineColor,
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
@@ -205,7 +218,7 @@ class SwitchStatusCard extends StatelessWidget {
               padding: const EdgeInsets.only(left: 30, top: 6),
               child: Text(
                 message,
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                style: const TextStyle(color: AppTheme.brandTextSecondary, fontSize: 12),
               ),
             ),
           if (igmp != null) ...[
@@ -225,7 +238,7 @@ class SwitchStatusCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Last checked ${_clock(status.checkedAt!)}',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+                style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
               ),
             ),
           if (onCheckNow != null) ...[
@@ -242,8 +255,8 @@ class SwitchStatusCard extends StatelessWidget {
                       : const Icon(Icons.refresh_rounded, size: 18),
               label: Text(checking ? 'Checking...' : 'Check now'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white70,
-                side: const BorderSide(color: Colors.white24),
+                foregroundColor: AppTheme.textMain,
+                side: const BorderSide(color: AppTheme.brandBorderInput),
               ),
             ),
             if (checking)
@@ -252,7 +265,7 @@ class SwitchStatusCard extends StatelessWidget {
                 child: Text(
                   'This usually takes a few seconds, but can take a few '
                   'minutes.',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                  style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                 ),
               ),
           ],
@@ -280,13 +293,13 @@ class SwitchStatusCard extends StatelessWidget {
             width: 110,
             child: Text(
               label,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+              style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+              style: const TextStyle(color: AppTheme.textMain, fontSize: 12),
             ),
           ),
         ],

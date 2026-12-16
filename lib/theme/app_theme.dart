@@ -32,6 +32,19 @@ class AppTheme {
   static const Color textMain = brandTextPrimary;
   static const Color textMuted = brandTextMuted;
 
+  // Text-safe shades: the status colours above are for icons, dots and fills;
+  // these two reach 4.5:1 on white, so they can be used for small text.
+  static const Color successText = Color(0xFF15803D);
+  static const Color warningText = Color(0xFFB45309);
+
+  // A device's kind, wherever it is drawn: sources (Tx) purple, displays (Rx)
+  // blue, so they are told apart at a glance.
+  static const Color typeSource = brandPrimary;
+  static const Color typeDisplay = brandInfo;
+
+  // Foreground on a filled brand/status colour (buttons, chips, badges).
+  static const Color onAccent = Colors.white;
+
   static const Color statusOnline = brandSuccess;
   static const Color statusWarning = brandWarning;
   static const Color statusError = brandError;

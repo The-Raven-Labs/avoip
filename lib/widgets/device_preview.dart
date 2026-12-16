@@ -195,6 +195,9 @@ class _PolledPreviewState extends State<PolledPreview> with _JpegFrameDisplay {
   }
 }
 
+// Dark slate behind a preview that has no picture (loading, offline, none yet).
+const Color _previewBackdrop = Color(0xFF0F172A);
+
 /// A device's controller preview, or a placeholder until it has one.
 class DeviceThumbnail extends StatelessWidget {
   final Device device;
@@ -223,7 +226,7 @@ class DeviceThumbnail extends StatelessWidget {
 
     // Not in the controller's device list (yet).
     return Container(
-      color: Colors.black,
+      color: _previewBackdrop,
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -568,7 +571,7 @@ class PreviewUnavailable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.black,
+      color: _previewBackdrop,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final icon = Icon(this.icon, color: Colors.white54, size: 20);
@@ -615,7 +618,7 @@ class _PreviewLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const ColoredBox(
-      color: Colors.black,
+      color: _previewBackdrop,
       child: Center(
         child: SizedBox(
           width: 20,

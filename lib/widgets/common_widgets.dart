@@ -8,8 +8,8 @@ class AvCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   const AvCard({
-    super.key, 
-    required this.child, 
+    super.key,
+    required this.child,
     this.padding,
     this.isSelected = false,
     this.onTap,
@@ -29,10 +29,10 @@ class AvCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
+              color: AppTheme.textMain.withValues(alpha: 0.08),
               blurRadius: 20,
               offset: const Offset(0, 10),
-            )
+            ),
           ],
         ),
         child: Padding(
