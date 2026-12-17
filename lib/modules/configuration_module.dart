@@ -100,7 +100,11 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
 
   void _showEditDeviceDialog(Device device) {
     final nameCtrl = TextEditingController(text: device.name);
-    final locCtrl = TextEditingController(text: device.location);
+    // A screen with no room is stored as "Unassigned"; start the field empty
+    // so the user types the room name without deleting that first.
+    final locCtrl = TextEditingController(
+      text: device.location == 'Unassigned' ? '' : device.location,
+    );
 
     showModalBottomSheet<void>(
       context: context,
@@ -203,7 +207,11 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                               fontSize: 15,
                             ),
                             decoration: InputDecoration(
-                              labelText: 'Deployment Zone',
+                              labelText: 'Room',
+                              hintText: 'e.g. Kitchen',
+                              hintStyle: const TextStyle(
+                                color: AppTheme.textMuted,
+                              ),
                               labelStyle: const TextStyle(
                                 color: AppTheme.textMuted,
                               ),
@@ -290,8 +298,8 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                                         ? nameCtrl.text
                                         : device.name;
                                 final newLocation =
-                                    locCtrl.text.isNotEmpty
-                                        ? locCtrl.text
+                                    locCtrl.text.trim().isNotEmpty
+                                        ? locCtrl.text.trim()
                                         : device.location;
 
                                 device.name = newName;
