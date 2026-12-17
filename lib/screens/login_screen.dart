@@ -195,29 +195,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     children: [
                       const SizedBox(height: 4),
-                      Container(
-                        width: 82,
-                        height: 82,
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.brandCard,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppTheme.brandBorder),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x14111827),
-                              blurRadius: 10,
-                              offset: Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Image(
-                          image: AssetImage(
-                            'assets/images/auth.av_icon_v2.png',
-                          ),
-                          fit: BoxFit.contain,
-                        ),
-                      ),
+                      const _BrandLogo(size: 88),
                       const SizedBox(height: 4),
                       RichText(
                         textAlign: TextAlign.center,
@@ -484,4 +462,54 @@ class _CornerGlow extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The app icon is a rounded square with its own background, so it is shown
+/// as one (not cropped into a circle). One hairline border and a soft shadow
+/// follow the same rounded corners, so nothing shows through at the edges.
+class _BrandLogo extends StatelessWidget {
+  final double size;
+  const _BrandLogo({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.22);
+    return Semantics(
+      label: 'Authentic AV logo',
+      image: true,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: AppTheme.brandBorder),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1A111827),
+              blurRadius: 14,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          // One pixel inside the border so the image never overlaps it.
+          borderRadius: BorderRadius.circular(size * 0.22 - 1),
+          child: Image.asset(
+            'assets/images/auth.av_icon_v2.png',
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.high,
+            // A missing asset must not break sign-in.
+            errorBuilder:
+                (_, _, _) => const ColoredBox(
+                  color: AppTheme.brandPrimarySoft,
+                  child: Icon(
+                    Icons.lock_outline_rounded,
+                    color: AppTheme.brandPrimary,
+                  ),
+                ),
+          ),
+        ),
+      ),
+    );
+  }
 }

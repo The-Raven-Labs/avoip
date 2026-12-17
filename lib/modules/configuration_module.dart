@@ -297,10 +297,21 @@ class _ConfigurationModuleState extends State<ConfigurationModule> {
                                     nameCtrl.text.isNotEmpty
                                         ? nameCtrl.text
                                         : device.name;
+                                final typedRoom = locCtrl.text.trim();
+                                // "kitchen" joins the existing "Kitchen" room
+                                // instead of creating a second one.
+                                final existingRoom =
+                                    AppState.instance.destinationsByLocation.keys
+                                        .where(
+                                          (k) =>
+                                              k.toLowerCase() ==
+                                              typedRoom.toLowerCase(),
+                                        )
+                                        .firstOrNull;
                                 final newLocation =
-                                    locCtrl.text.trim().isNotEmpty
-                                        ? locCtrl.text.trim()
-                                        : device.location;
+                                    typedRoom.isEmpty
+                                        ? device.location
+                                        : (existingRoom ?? typedRoom);
 
                                 device.name = newName;
 

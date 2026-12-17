@@ -603,7 +603,10 @@ class _OperateModuleState extends State<OperateModule> {
     }
     final totalScreens = _allDestinations.length;
     final slivers = <Widget>[];
-    for (final entry in groups.entries) {
+    // Rooms read A-Z ("Room 2" before "Room 10"); screens with no room last.
+    final ordered = groups.entries.toList()
+      ..sort((x, y) => compareRoomNames(x.key, y.key));
+    for (final entry in ordered) {
       final shown =
           entry.value
               .where((d) => _matchesQuery(d) && _matchesStatus(d))
@@ -613,6 +616,7 @@ class _OperateModuleState extends State<OperateModule> {
         _buildLocationGroup(
           entry.key,
           entry.value.length,
+          entry.value.where((d) => d.status == DeviceStatus.offline).length,
           shown,
           groups.length,
           totalScreens,
@@ -627,6 +631,7 @@ class _OperateModuleState extends State<OperateModule> {
   Widget _buildLocationGroup(
     String location,
     int totalInLocation,
+    int offlineInLocation,
     List<Device> devices,
     int groupCount,
     int totalScreens,
@@ -646,6 +651,7 @@ class _OperateModuleState extends State<OperateModule> {
             totalInLocation,
             devices.length,
             isExpanded,
+            offlineInLocation,
           ),
         ),
         if (isExpanded)
@@ -688,6 +694,7 @@ class _OperateModuleState extends State<OperateModule> {
     int total,
     int shown,
     bool isExpanded,
+    int offline,
   ) {
     final count =
         shown == total
@@ -721,40 +728,34 @@ class _OperateModuleState extends State<OperateModule> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Row(
+                    // Wraps, so a long room name or large text moves the
+                    // chips to the next line instead of being cut off.
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
                       children: [
-                        Flexible(
-                          child: Text(
-                            _roomLabel(location),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                              color: AppTheme.brandTextPrimary,
-                            ),
+                        Text(
+                          _roomLabel(location),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: AppTheme.brandTextPrimary,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.brandPrimarySoft,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            count,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppTheme.brandPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                        _roomChip(
+                          count,
+                          AppTheme.brandPrimarySoft,
+                          AppTheme.brandPrimary,
                         ),
+                        if (offline > 0)
+                          _roomChip(
+                            '$offline offline',
+                            AppTheme.brandErrorBackground,
+                            AppTheme.brandError,
+                          ),
                       ],
                     ),
                   ),
@@ -768,6 +769,25 @@ class _OperateModuleState extends State<OperateModule> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _roomChip(String text, Color background, Color foreground) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 11,
+          color: foreground,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -1370,4 +1390,23 @@ class _OperateModuleState extends State<OperateModule> {
       ),
     );
   }
+}
+
+/// Orders room names for display: case-insensitive, numbers by value, and the
+/// "Unassigned" bucket (shown as "No room") always last.
+@visibleForTesting
+int compareRoomNames(String a, String b) {
+  if (a == b) return 0;
+  if (a == 'Unassigned') return 1;
+  if (b == 'Unassigned') return -1;
+  final x = RegExp(r'\d+|\D+').allMatches(a.toLowerCase()).map((m) => m[0]!);
+  final y = RegExp(r'\d+|\D+').allMatches(b.toLowerCase()).map((m) => m[0]!);
+  final xi = x.iterator, yi = y.iterator;
+  while (xi.moveNext() && yi.moveNext()) {
+    final p = xi.current, q = yi.current;
+    final pn = int.tryParse(p), qn = int.tryParse(q);
+    final c = (pn != null && qn != null) ? pn.compareTo(qn) : p.compareTo(q);
+    if (c != 0) return c;
+  }
+  return a.length.compareTo(b.length);
 }
