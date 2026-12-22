@@ -28,6 +28,10 @@ class UnitStatus {
   final String? firmwareVersion;
   final String? firmwareBuild;
 
+  /// The Authentic patch the box runs (its name), null when it has none or
+  /// the SC-1's software does not report it.
+  final String? authenticPatch;
+
   const UnitStatus({
     required this.id,
     required this.ip,
@@ -42,6 +46,7 @@ class UnitStatus {
     this.outputRefreshHz,
     this.firmwareVersion,
     this.firmwareBuild,
+    this.authenticPatch,
   });
 
   bool get isTx => deviceType == 'tx';
@@ -69,6 +74,7 @@ class UnitStatus {
       outputRefreshHz: number('output_refresh_hz'),
       firmwareVersion: text('firmware_version'),
       firmwareBuild: text('firmware_build'),
+      authenticPatch: text('authentic_patch'),
     );
   }
 }

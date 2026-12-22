@@ -10,6 +10,7 @@ import '../services/unit_status_service.dart';
 import '../services/system_reset_service.dart';
 import '../screens/sc1_ble_setup_screen.dart';
 import '../screens/sc1_update_screen.dart';
+import '../widgets/box_firmware_entry.dart';
 import '../theme/app_theme.dart';
 import '../widgets/switch_status_card.dart';
 
@@ -262,6 +263,8 @@ class _UtilitiesModuleState extends State<UtilitiesModule> {
             _buildUpdateSection(),
             // A factory reset is a request to the controller.
             if (connected) ...[
+              const SizedBox(height: 16),
+              const BoxFirmwareEntry(),
               const SizedBox(height: 16),
               _buildResetSection(),
             ],

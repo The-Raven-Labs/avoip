@@ -1,0 +1,28 @@
+{
+  "about": "Firmware files this app knows by their sha256. The files are NOT in the app: the installer chooses them on the phone. A known file gets the version below; any other file is read, and the installer types its version.",
+  "packages": [
+    {
+      "kind": "rx",
+      "version": "A9.19.11",
+      "build": "5353",
+      "file": "webfwc.bin",
+      "sha256": "345da78250afbe3ea6eb7ebb279837adcb8a38bfb95524360c5cf161abb9f797",
+      "size": 12650270
+    },
+    {
+      "kind": "tx",
+      "version": "A9.19.11",
+      "build": "5353",
+      "file": "webfwh.bin",
+      "sha256": "596844cafa28b931465241b29283e8444e1787daf088a488c8dab5c5eafd8232",
+      "size": 8678571
+    },
+    {
+      "kind": "patch",
+      "file": "webfw_TXRX_patch_261021-dhcp.bin",
+      "patch": "webfw_TXRX_patch_261021-dhcp.bin",
+      "sha256": "e444f4356565891f3c3be02435d9dc52db688c2251c7fb11e8bfb820b4c3b0c1",
+      "size": 280822
+    }
+  ]
+}
