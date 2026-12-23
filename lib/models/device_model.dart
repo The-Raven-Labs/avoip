@@ -1,6 +1,8 @@
 enum DeviceStatus { online, offline, pending, warning }
 
-enum DeviceType { tx, rx, cx }
+/// A box the SC-1 lists. The SC-1 itself is not one: Discovery shows it on
+/// its own card (see Sc1DiscoveryCard).
+enum DeviceType { tx, rx }
 
 enum ViewMode { largeGrid, compactGrid, highDensity, list }
 

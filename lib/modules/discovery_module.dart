@@ -7,9 +7,13 @@ import '../models/device_model.dart';
 import '../services/device_api_service.dart';
 import '../services/database_service.dart';
 import '../config/api_config.dart';
+import '../widgets/sc1_discovery_card.dart';
 
 // Using global DeviceType from models/device_model.dart
 enum AdoptStatus { pending, adopting, adopted }
+
+/// The filter chips above the list. SC1 shows the SC-1 this phone uses.
+const List<String> discoveryFilters = ['All', 'RX', 'TX', 'SC1'];
 
 /// What to tell the installer when the SC-1 lists no Tx/Rx. The SC-1 finds
 /// the boxes over the cable, not over the phone's Wi-Fi.
@@ -78,6 +82,8 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
   bool _showingSavedScan = false;
   // Set when the controller couldn't be reached.
   String? _controllerError;
+  // The SC-1 has sent its device list at least once since this screen opened.
+  bool _sc1Answered = false;
 
   List<DiscoveredDevice> get _filteredDevices {
     if (_filterType == 'RX') {
@@ -86,11 +92,20 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
     if (_filterType == 'TX') {
       return _devices.where((d) => d.type == DeviceType.tx).toList();
     }
-    if (_filterType == 'CX') {
-      return _devices.where((d) => d.type == DeviceType.cx).toList();
-    }
+    if (_filterType == 'SC1') return const [];
     return _devices;
   }
+
+  // The SC-1 card shows under All and SC1, once the app knows an SC-1.
+  bool get _showSc1 =>
+      ApiConfig.isConfigured && (_filterType == 'All' || _filterType == 'SC1');
+
+  Sc1Link get _sc1Link =>
+      _controllerError != null
+          ? Sc1Link.unreachable
+          : _sc1Answered
+          ? Sc1Link.online
+          : Sc1Link.checking;
 
   @override
   void initState() {
@@ -135,6 +150,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
       _restoreAdoptedStatus();
       _showingSavedScan = false;
       _controllerError = null;
+      _sc1Answered = true;
     });
     _saveToDatabase(found);
   }
@@ -560,8 +576,6 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
         return Icons.monitor_rounded;
       case DeviceType.tx:
         return Icons.cast_rounded;
-      case DeviceType.cx:
-        return Icons.hub_rounded;
     }
   }
 
@@ -571,8 +585,6 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
         return 'RX';
       case DeviceType.tx:
         return 'TX';
-      case DeviceType.cx:
-        return 'CX';
     }
   }
 
@@ -582,17 +594,21 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
         return AppTheme.brandInfo;
       case DeviceType.tx:
         return AppTheme.brandPrimary;
-      case DeviceType.cx:
-        return AppTheme.brandWarning;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final total = _devices.length;
+    // The SC-1 this phone uses counts as found and adopted: it is in use.
+    final sc1 = ApiConfig.isConfigured ? 1 : 0;
+    final total = _devices.length + sc1;
     final adopted =
-        _devices.where((d) => d.status == AdoptStatus.adopted).length;
+        _devices.where((d) => d.status == AdoptStatus.adopted).length + sc1;
     final pending = total - adopted;
+    final showBoxes = _filterType != 'SC1';
+    final showEmpty =
+        !_isScanning &&
+        (showBoxes ? _filteredDevices.isEmpty : !_showSc1);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
@@ -761,7 +777,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
             scrollDirection: Axis.horizontal,
             child: Row(
               children:
-                  ['All', 'RX', 'TX', 'CX'].map((f) {
+                  discoveryFilters.map((f) {
                     final selected = _filterType == f;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -808,8 +824,14 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
           ),
           const SizedBox(height: 16),
 
-          // ── Device List / Empty State ─────────────────────────────────────────
-          if (_filteredDevices.isEmpty && !_isScanning)
+          // ── The SC-1, then the Tx/Rx it found (or why there are none) ────────
+          if (_showSc1)
+            Sc1DiscoveryCard(
+              name: ApiConfig.hostname ?? 'SC-1',
+              ip: ApiConfig.ip ?? '',
+              link: _sc1Link,
+            ),
+          if (showEmpty)
             Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 48),
@@ -829,9 +851,9 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      // Devices may exist that the TX/RX/CX filter hides.
+                      // Devices may exist that the RX/TX/SC1 filter hides.
                       _devices.isEmpty
-                          ? 'No Devices Found'
+                          ? (_showSc1 ? 'No Tx/Rx found' : 'No Devices Found')
                           : 'No $_filterType devices',
                       style: TextStyle(
                         color: AppTheme.brandTextPrimary,
@@ -891,7 +913,7 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                 ),
               ),
             )
-          else
+          else if (showBoxes)
             ...List.generate(
               _filteredDevices.length,
               (i) => _buildDeviceCard(_filteredDevices[i]),
@@ -1149,42 +1171,12 @@ class _DiscoveryModuleState extends State<DiscoveryModule>
                         ],
                       ),
                       const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Text(
-                            dev.ip,
-                            style: TextStyle(
-                              color: AppTheme.brandTextMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          if (dev.type == DeviceType.cx) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.brandWarningBackground,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: AppTheme.brandWarning.withValues(
-                                    alpha: 0.4,
-                                  ),
-                                ),
-                              ),
-                              child: const Text(
-                                'AUTO-IP DISCOVERED',
-                                style: TextStyle(
-                                  color: AppTheme.warningText,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                      Text(
+                        dev.ip,
+                        style: TextStyle(
+                          color: AppTheme.brandTextMuted,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
